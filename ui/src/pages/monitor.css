@@ -1,0 +1,130 @@
+.monitor { padding-bottom: 56px; }
+.monitor .page-title { font-size: clamp(48px, 7vh, 72px); line-height: 1.12; }
+.monitor .page-header { gap: 6px; padding: 4px 220px 18px 0; }
+.monitor .page-header .lead { max-width: 78ch; }
+.monitor .page-header .widget-toggle { position: absolute; right: 0; top: 36px; background-color: var(--surface); }
+.monitor .page-header .widget-toggle[aria-pressed=true] { background-color: var(--crimson); }
+.monitor .page-title::before, .games .page-title::before { opacity: .22; transform: translateX(-8px); }
+
+.mon-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  grid-template-rows: auto auto;
+  gap: 14px;
+}
+.mon-cpu { grid-column: 1; grid-row: 1; }
+.mon-small { grid-column: 1; grid-row: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.mon-gpu { grid-column: 2; grid-row: 1 / span 2; overflow: hidden; padding: 24px 28px; }
+
+.mon-head { display: flex; align-items: baseline; gap: 14px; min-width: 0; margin-bottom: 14px; }
+.mon-head .card-title { margin: 0; flex: none; }
+.mon-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.card-crimson .mon-name { color: rgba(255, 255, 255, 0.75); }
+
+.mon-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; }
+.mon-stats-gpu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.mon-gpu-kanji {
+  position: absolute;
+  right: 10px;
+  bottom: -46px;
+  font-size: 210px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+.mon-limits {
+  position: relative;
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  display: grid;
+  gap: 10px;
+}
+.mon-ok { font-weight: 600; font-size: 14px; }
+.mon-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.limit-badge {
+  --cut: 8px;
+  display: inline-block;
+  padding: 6px 14px;
+  background: var(--white);
+  color: var(--crimson);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: help;
+}
+
+.mon-charts {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.mon-charts .card-title small {
+  margin-left: 8px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+.chart { width: 100%; min-height: 168px; }
+
+.widget-toggle { justify-self: start; padding: 8px 16px; }
+
+/* ---------- the game being recorded ---------- */
+.card.mon-game {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  margin-bottom: 14px;
+  padding: 18px 30px;
+  overflow: hidden;
+  background: #141417;
+  color: #f2f0ee;
+}
+.mon-game .rec-dot { display: inline-block; margin: 0 8px 1px 0; vertical-align: middle; }
+.mon-game .stat-label { color: #9b979d; }
+.mon-game-name { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.mon-game-name b {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.05;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mon-game-fps { display: flex; align-items: baseline; gap: 8px; }
+.mon-game-fps b { font-family: var(--font-display); font-size: 64px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: #fff; }
+.mon-game-fps span { font-family: var(--font-display); font-size: 16px; letter-spacing: 0.16em; color: var(--ember); }
+.mon-game-more { display: grid; gap: 4px; font-size: 13px; color: #9b979d; min-width: 170px; }
+.mon-game-more b { font-family: var(--font-display); font-size: 20px; color: #f2f0ee; margin-right: 4px; font-variant-numeric: tabular-nums; }
+.mon-game-kanji {
+  position: absolute;
+  right: 16px;
+  bottom: -40px;
+  font-size: 150px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--crimson);
+  opacity: 0.22;
+  pointer-events: none;
+}
+:root[data-mode='demon'] .card.mon-game { background: #000; box-shadow: inset 0 0 0 1px rgba(224, 52, 43, 0.45); }

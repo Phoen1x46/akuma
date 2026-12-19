@@ -1,0 +1,42 @@
+.page-header { position: relative; padding: 10px 0 22px; display: grid; gap: 10px; }
+.page-title { font-size: 104px; }
+
+.stub-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 420px));
+  gap: 12px;
+}
+.stub-list li { display: flex; align-items: center; gap: 16px; font-weight: 600; }
+.stub-panel {
+  position: relative;
+  margin-top: 34px;
+  max-width: 852px;
+  min-height: 190px;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 26px 34px;
+  overflow: hidden;
+}
+.stub-mask { color: var(--ink); flex: none; --oni-eye: #f3d9d6; filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.4)); }
+.stub-panel-title { font-family: var(--font-display); font-weight: 700; font-size: 34px; text-transform: uppercase; line-height: 1.05; }
+.stub-panel-text { margin-top: 8px; max-width: 46ch; opacity: 0.88; }
+.stub-panel-kanji {
+  position: absolute;
+  right: 18px;
+  bottom: -30px;
+  font-size: 200px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.14;
+}
+.stub-num {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--crimson);
+  line-height: 1;
+}

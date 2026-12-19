@@ -1,0 +1,101 @@
+.drivers { padding-bottom: 96px; }
+.drivers .page-title { font-size: 88px; }
+
+/* ---------- top: the card and the check ---------- */
+.drv-top { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: stretch; margin: 6px 0 8px; }
+.drv-gpu {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 28px 34px;
+  overflow: hidden;
+  color: var(--white);
+}
+.drv-gpu .kicker { color: rgba(255, 255, 255, 0.75); }
+.drv-gpu-kanji {
+  position: absolute;
+  right: -10px;
+  bottom: -46px;
+  font-size: 190px;
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+.drv-gpu-name { margin: 0; font-family: var(--font-display); font-size: 30px; letter-spacing: 0.02em; position: relative; }
+.drv-gpu-ver { color: rgba(255, 255, 255, 0.85); font-size: 14px; position: relative; }
+.drv-gpu-ver b { font-family: var(--font-display); font-size: 22px; color: var(--white); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.drv-gpu-say { position: relative; margin: 8px 0 0; max-width: 60ch; color: rgba(255, 255, 255, 0.9); font-size: 14px; }
+.drv-fresh span { margin-right: 6px; font-weight: 800; }
+.drv-gpu-new { position: relative; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.drv-gpu-new .drv-gpu-say { font-weight: 700; font-size: 15px; }
+.drv-gpu-new .btn { margin-top: 8px; }
+
+.drv-launched { margin-top: 8px; padding: 8px 14px; border: 1.5px solid rgba(255, 255, 255, 0.6); font-weight: 700; font-size: 13px; }
+
+.drv-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 18px;
+  align-items: center;
+  margin: 6px 0 10px;
+  padding: 12px 14px 12px 20px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.drv-progress-text { font-size: 13px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
+.drv-progress-bar { grid-column: 1 / -1; height: 4px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+.drv-progress-bar span { display: block; height: 100%; background: var(--crimson); transition: width 200ms linear; }
+.drv-progress .btn { padding: 6px 14px; font-size: 12px; }
+
+.drv-check { display: grid; align-content: center; gap: 10px; padding: 18px; border: 1.5px dashed var(--line); }
+.drv-check small { color: var(--muted); font-size: 12.5px; }
+.drv-check-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.drv-seal {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
+  color: var(--crimson);
+  background: var(--white);
+  border-radius: 4px;
+  rotate: -6deg;
+}
+.drv-seal.spin { animation: drv-spin 1.1s linear infinite; }
+
+/* ---------- lists ---------- */
+.drv-section { margin-top: 10px; }
+.drv-error { color: var(--crimson); font-weight: 600; }
+.card.cl-row.drv-update, .card.cl-row.drv-device { grid-template-columns: minmax(0, 1fr); }
+.drv-pick { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 12px; align-items: center; cursor: pointer; }
+.drv-pick input { width: 16px; height: 16px; accent-color: var(--crimson); }
+.drv-device-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+.drv-problem { color: var(--crimson); }
+.drv-problems-title { color: var(--crimson); }
+.drv-install-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 12px;
+  padding: 10px 14px 10px 20px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 13px;
+}
+.drv-devices-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 18px; }
+.drv-devices-head .cl-group { margin: 0; }
+.drv-devices-head .btn { padding: 8px 14px; font-size: 12px; }
+.drv-class { margin-top: 14px; }
+.drv-class-title { margin: 0 0 6px; font-family: var(--font-display); font-size: 15px; letter-spacing: 0.04em; }
+
+@keyframes drv-spin { to { rotate: 354deg; } }
+
+:root[data-reduced='1'] .drv-seal.spin { animation: none; }
+:root[data-reduced='1'] .drv-progress-bar span { transition: none; }
+
+@media (max-width: 900px) {
+  .drv-top { grid-template-columns: 1fr; }
+}

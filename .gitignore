@@ -1,0 +1,13 @@
+bin/
+obj/
+node_modules/
+ui/dist/
+ui/test-results/
+ui/playwright-report/
+*.user
+.vs/
+publish/
+.superpowers/
+*.tsbuildinfo
+src/Akuma.Host/tools/
+publish-personal/

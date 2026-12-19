@@ -1,0 +1,48 @@
+.stat { display: grid; gap: 6px; min-width: 0; align-content: start; }
+
+.stat-label {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 44px;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.stat-unit { font-size: 0.42em; font-weight: 500; margin-left: 5px; letter-spacing: 0.04em; opacity: 0.7; }
+.stat-none {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 44px;
+  color: var(--muted);
+}
+
+.stat-meter { height: 4px; background: var(--line); overflow: hidden; }
+.stat-meter > i {
+  display: block;
+  height: 100%;
+  background: var(--crimson);
+  transition: width 220ms var(--ease-out);
+}
+.stat-sub { font-size: 12px; color: var(--muted); }
+
+/* on crimson panels everything turns white */
+.card-crimson .stat-label,
+.card-crimson .stat-sub,
+.card-crimson .stat-none { color: rgba(255, 255, 255, 0.72); }
+.card-crimson .stat-meter { background: rgba(255, 255, 255, 0.2); }
+.card-crimson .stat-meter > i { background: var(--white); }
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-meter > i { transition: none; }
+}
+:root[data-reduced='1'] .stat-meter > i { transition: none; }

@@ -1,0 +1,45 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Akuma</AssemblyName>
+    <RootNamespace>Akuma.Host</RootNamespace>
+    <ApplicationIcon>akuma.ico</ApplicationIcon>
+    <Version>0.9.5</Version>
+    <Product>Akuma</Product>
+    <Company>Akuma</Company>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- the WebView2 package also ships a WPF control whose WindowsBase reference conflicts; we only use the WinForms control -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+    <!-- runs elevated: DOTNET_STARTUP_HOOKS from the user's environment must not load code into it -->
+    <StartupHookSupport>false</StartupHookSupport>
+  </PropertyGroup>
+
+  <!-- Release runs elevated (services, registry, drivers); Debug stays asInvoker so development does not spam UAC -->
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'!='Release'">
+    <ApplicationManifest>app.debug.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Akuma.Core\Akuma.Core.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="akuma.ico" LogicalName="akuma.ico" />
+    <!-- written by Akuma itself into an admin-only folder (WebViewLoader.cs) instead of being self-extracted to %TEMP% -->
+    <EmbeddedResource Include="$(NuGetPackageRoot)microsoft.web.webview2\1.0.4370.26\runtimes\win-x64\native\WebView2Loader.dll" LogicalName="WebView2Loader.dll" />
+    <!-- built UI (ui/dist) is embedded and served from memory -->
+    <EmbeddedResource Include="..\..\ui\dist\**\*" LogicalName="ui/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Intel PresentMon for game recording; build.ps1 downloads and verifies it (without it recording just stays off) -->
+    <EmbeddedResource Include="tools\PresentMon.exe" LogicalName="PresentMon.exe" Condition="Exists('tools\PresentMon.exe')" />
+  </ItemGroup>
+
+</Project>

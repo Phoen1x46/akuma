@@ -1,0 +1,93 @@
+namespace Akuma.Core.Setup;
+
+/// <summary>Where Akuma is installed. Machine() — the real places; tests pass temporary folders.</summary>
+public sealed record SetupPaths(string InstallDir, string StartMenuDir, string DesktopDir)
+{
+    public static SetupPaths Machine() => new(
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Akuma"),
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
+        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+
+    public string Exe => Path.Combine(InstallDir, Installer.ExeName);
+}
+
+public enum Offer { Install, Update, OpenInstalled }
+
+/// <summary>
+/// Akuma installs itself: a copy in Program Files, shortcuts in Start and on the desktop, a line in «Приложения».
+/// Uninstalling takes back exactly that — the folder (with PresentMon in it), the shortcuts that lead there and the line.
+/// </summary>
+public static class Installer
+{
+    public const string ExeName = "Akuma.exe";
+    const string Link = "Akuma.lnk";
+
+    /// <summary>Major.Minor.Build only: the exe says 0.8.0.0, the registry "0.8.0" (and Version rates 0.8.0 below 0.8.0.0).</summary>
+    static Version Three(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0));
+
+    public static Offer Decide(Version current, Version? installed) =>
+        installed is null ? Offer.Install : Three(installed) < Three(current) ? Offer.Update : Offer.OpenInstalled;
+
+    public static bool IsInstalledCopy(string exe, SetupPaths p) =>
+        string.Equals(Path.GetFullPath(exe), Path.GetFullPath(p.Exe), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The installed version, or null when there is none (a line left in the registry without the exe counts as none).</summary>
+    public static string? InstalledVersion(SetupPaths p, IUninstallEntry entry) => File.Exists(p.Exe) ? entry.Version() : null;
+
+    public static void Install(string sourceExe, SetupPaths p, bool desktop, string version, IUninstallEntry entry)
+    {
+        Directory.CreateDirectory(p.InstallDir);
+        if (!IsInstalledCopy(sourceExe, p))
+        {
+            string fresh = p.Exe + ".new";
+            File.Copy(sourceExe, fresh, overwrite: true);
+            try { File.Delete(fresh + ":Zone.Identifier"); } catch (IOException) { } // the «downloaded from the internet» mark stays behind
+            try { File.Move(fresh, p.Exe, overwrite: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                File.Delete(fresh);
+                throw new InvalidOperationException("Akuma сейчас запущена — закрой её (значок в трее → «Выход») и нажми «Повторить»", ex);
+            }
+        }
+
+        ShellLink.Create(Path.Combine(p.StartMenuDir, Link), p.Exe, p.InstallDir, "Akuma — демон-хранитель ПК");
+        if (desktop) ShellLink.Create(Path.Combine(p.DesktopDir, Link), p.Exe, p.InstallDir, "Akuma — демон-хранитель ПК");
+
+        entry.Write(new Dictionary<string, object>
+        {
+            ["DisplayName"] = "Akuma",
+            ["DisplayVersion"] = version,
+            ["Publisher"] = "Akuma",
+            ["DisplayIcon"] = p.Exe,
+            ["InstallLocation"] = p.InstallDir,
+            ["UninstallString"] = $"\"{p.Exe}\" --uninstall",
+            ["NoModify"] = 1,
+            ["NoRepair"] = 1,
+            ["EstimatedSize"] = (int)(new FileInfo(p.Exe).Length / 1024),
+        });
+    }
+
+    /// <summary>Removes the shortcuts that lead to the installed exe and the «Приложения» line; returns the folder to delete after exit.</summary>
+    public static string Uninstall(SetupPaths p, IUninstallEntry entry)
+    {
+        foreach (var lnk in new[] { Path.Combine(p.StartMenuDir, Link), Path.Combine(p.DesktopDir, Link) })
+            if (File.Exists(lnk) && ShellLink.TargetOf(lnk) is { } target && IsInstalledCopy(target, p))
+                File.Delete(lnk);
+        entry.Delete();
+        return p.InstallDir;
+    }
+
+    /// <summary>
+    /// cmd arguments that delete the install folder: every 2 s for up to a minute, until this exe has exited and the folder is gone.
+    /// Only the install folder (a full path ending in \Akuma) is accepted; ping is called by its full path, never from the working folder.
+    /// </summary>
+    public static string RemoveFolderCommand(string dir, SetupPaths p)
+    {
+        string full = Path.GetFullPath(dir).TrimEnd('\\');
+        if (!Path.IsPathFullyQualified(dir) || !string.Equals(Path.GetFileName(full), "Akuma", StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(full, Path.GetFullPath(p.InstallDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Akuma удаляет только свою папку");
+        string ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
+        return $"/c for /l %i in (1,1,30) do @(\"{ping}\" -n 3 127.0.0.1 >nul & rmdir /s /q \"{full}\" 2>nul & if not exist \"{full}\" exit)";
+    }
+}

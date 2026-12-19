@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?><LookupValueSearch><LookupValues>
+<LookupValue ParentID="112">
+<Name>GeForce GTX 1660 SUPER</Name>
+<Value>910</Value>
+</LookupValue>
+<LookupValue ParentID="120">
+<Name>GeForce RTX 3070 Ti</Name>
+<Value>965</Value>
+</LookupValue>
+<LookupValue ParentID="120">
+<Name>GeForce RTX 3070</Name>
+<Value>933</Value>
+</LookupValue>
+<LookupValue ParentID="122">
+<Name>NVIDIA RTX A2000</Name>
+<Value>967</Value>
+</LookupValue>
+<LookupValue ParentID="123">
+<Name>GeForce RTX 3070 Ti Laptop GPU</Name>
+<Value>979</Value>
+</LookupValue>
+</LookupValues></LookupValueSearch>

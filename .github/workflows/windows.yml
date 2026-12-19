@@ -1,0 +1,24 @@
+name: Windows checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build UI, verify PresentMon, test core and publish x64
+        run: ./build.ps1
+      - name: Install Chromium
+        working-directory: ui
+        run: npx playwright install chromium
+      - name: Test UI
+        working-directory: ui
+        run: npx playwright test --workers=2

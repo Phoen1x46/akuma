@@ -1,0 +1,12 @@
+.splash {position:fixed;inset:0;z-index:80;display:grid;place-content:center;justify-items:center;cursor:pointer;color:#fff1d6;background:radial-gradient(ellipse at center,#41131e,#100d14 65%);}
+.intro-sun {width:min(38vh,300px);aspect-ratio:1;position:relative;display:grid;place-items:center;}
+.intro-sun::before {content:'';position:absolute;inset:8%;border-radius:50%;background:linear-gradient(135deg,#ff583b,#a00618);box-shadow:0 0 0 7px #140b11,0 0 0 8px #ebbd7755,0 0 70px #fb302c66;animation:ignite .48s var(--ease-out) both;}
+.intro-oni {position:relative;width:105%;animation:oni-enter .65s var(--ease-out) both;}
+.splash-word {font-size:56px;letter-spacing:.2em;padding-left:.2em;animation:reveal-name .42s .22s both;}
+.splash-word::before {display:none;}
+.splash-kanji {margin-top:14px;font-size:18px;color:#ffb273;letter-spacing:.5em;animation:reveal-name .34s .4s both;}
+.splash.leaving {animation:intro-leave .23s ease-in forwards;}
+@keyframes ignite {from{transform:scale(.25);opacity:0}}
+@keyframes oni-enter {from{transform:scale(1.3) translateY(-6%);opacity:0}}
+@keyframes reveal-name {from{clip-path:inset(0 50%);opacity:0}to{clip-path:inset(0 0);opacity:1}}
+@keyframes intro-leave {to{opacity:0;transform:scale(1.05)}}

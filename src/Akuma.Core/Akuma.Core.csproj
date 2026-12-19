@@ -1,0 +1,21 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <!-- Personal build: dotnet publish -p:PersonalGuards=true locks the owner's VPN tools (see ProtectedNames.Locked). -->
+  <PropertyGroup Condition="'$(PersonalGuards)' == 'true'">
+    <DefineConstants>$(DefineConstants);PERSONAL_GUARDS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
+    <InternalsVisibleTo Include="Akuma.Core.Tests" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+  </ItemGroup>
+
+</Project>
+

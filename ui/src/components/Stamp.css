@@ -1,0 +1,78 @@
+.stamps {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 75;
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+  pointer-events: none;
+}
+
+.stamp {
+  --cut: 10px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 380px;
+  padding: 12px 20px 12px 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+  animation: stamp-in 340ms cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.stamp.leaving { animation: stamp-out 220ms ease-in forwards; }
+
+/* the seal: crimson square, white double frame, kanji written top to bottom */
+.stamp-seal {
+  position: relative;
+  flex: none;
+  width: 54px;
+  height: 54px;
+  display: grid;
+  place-items: center;
+  writing-mode: vertical-rl;
+  background: var(--crimson);
+  color: #fff;
+  font-weight: 800;
+  font-size: 19px;
+  line-height: 1;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 3px var(--crimson), inset 0 0 0 5px rgba(255, 255, 255, 0.9);
+  rotate: -6deg;
+}
+/* ink ring from the impact */
+.stamp-seal::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--crimson);
+  border-radius: 11px;
+  opacity: 0;
+  animation: stamp-ring 440ms 120ms ease-out;
+}
+
+.stamp-body { display: grid; gap: 2px; font-size: 13px; }
+.stamp-body b { font-family: var(--font-display); font-size: 17px; letter-spacing: 0.04em; text-transform: uppercase; }
+.stamp-body span { color: var(--muted); }
+
+@keyframes stamp-in {
+  0% { opacity: 0; transform: scale(1.6) rotate(-7deg); }
+  55% { opacity: 1; transform: scale(0.96) rotate(0deg); }
+  78% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+@keyframes stamp-out {
+  to { opacity: 0; transform: translateX(28px); }
+}
+@keyframes stamp-ring {
+  from { opacity: 0.7; transform: scale(0.8); }
+  to { opacity: 0; transform: scale(1.5); }
+}
+
+:root[data-reduced='1'] .stamp { animation: stamp-fade 150ms ease-out both; }
+:root[data-reduced='1'] .stamp.leaving { animation: stamp-fade 150ms ease-in reverse forwards; }
+:root[data-reduced='1'] .stamp-seal::after { animation: none; }
+@keyframes stamp-fade { from { opacity: 0; } }

@@ -1,0 +1,122 @@
+import { useState, useEffect } from 'react';
+import { invoke } from '../bridge';
+import { Confirm } from './clean/common';
+import { OniMask } from '../components/OniMask';
+import { PageHeader } from '../components/PageHeader';
+import { setReducedMotion, useAppInfo, useReducedMotion } from '../hooks/hooks';
+import './settings.css';
+
+function Switch({ label, hint, checked, disabled, onChange }: {
+  label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="setting">
+      <span className="setting-text">
+        <span className="setting-label">{label}</span>
+        <span className="setting-hint">{hint}</span>
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        disabled={disabled}
+        className={checked ? 'switch on' : 'switch'}
+        onClick={() => onChange(!checked)}
+      >
+        <span className="switch-knob" />
+      </button>
+    </label>
+  );
+}
+
+export function SettingsPage() {
+  const reduced = useReducedMotion();
+  const info = useAppInfo();
+  const [follow, setFollow] = useState(() => localStorage.getItem('akuma.follow') !== '0');
+  const systemReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  return (
+    <div className="settings">
+      <PageHeader title="Настройки" kanji="道" kicker="Путь демона" />
+
+      <div className="settings-grid">
+        <section className="card chamfer" data-stagger>
+          <h3 className="card-title">Интерфейс</h3>
+          <Switch
+            label="Уменьшенные анимации"
+            hint={
+              systemReduced
+                ? 'Включено в настройках Windows — Akuma и так обходится без резких движений.'
+                : 'Без разреза катаной и всплывающих блоков: только мягкое появление. Удобно на слабых ПК.'
+            }
+            checked={reduced}
+            disabled={systemReduced}
+            onChange={setReducedMotion}
+          />
+          <Switch label="Маска следит за курсором" hint="Движение останавливается, когда курсор неподвижен." checked={follow && !reduced} disabled={reduced}
+            onChange={value => { localStorage.setItem('akuma.follow', value ? '1' : '0'); setFollow(value); }} />
+        </section>
+
+        <section className="card chamfer settings-guard" data-stagger>
+          <h3 className="card-title">Неприкосновенное</h3>
+          <GuardEditor />
+        </section>
+
+        <section className="card card-crimson chamfer-lg smoke settings-about" data-stagger>
+          <OniMask size={110} className="about-mask" />
+          <div>
+            <h3 className="card-title">О программе</h3>
+            <div className="about-name">AKUMA</div>
+            <div className="about-version" data-testid="app-version">Версия {info?.version ?? '…'}</div>
+            <ul className="about-facts">
+              <li>Настройки твиков можно откатить</li>
+              <li>Драйверы — только с официальных сайтов</li>
+              <li>Проверка обновлений обращается к серверам производителей</li>
+            </ul>
+          </div>
+          <span className="about-kanji" aria-hidden="true">悪魔</span>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function GuardEditor() {
+  const [data, setData] = useState<{names:string[]; defaults:string[]; locked?:string[]; problem?:string|null}>();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const [ask, setAsk] = useState<string | null>(null);
+  useEffect(() => {
+    invoke<{names:string[]; defaults:string[]; locked?:string[]; problem?:string|null}>('guards.list').then(d => { setData(d); if (d.problem) setNote(d.problem); }).catch(() => setNote('Не удалось прочитать список.'));
+  }, []);
+  async function save(names: string[]) {
+    setBusy(true);
+    try {
+      const saved = await invoke<string[]>('guards.save', {names});
+      setData(old => old && {...old, names:saved});
+      setText(''); setNote('Список сохранён');
+    } catch (e) { setNote(e instanceof Error ? e.message : 'Не удалось сохранить'); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <p className="setting-hint">Защита от завершения, отключения служб и удаления из автозагрузки. Удали правило крестиком, чтобы разрешить эти действия. Службы Windows и сетевые драйверы защищены отдельно.</p>
+    {data && <>
+      <form className="guard-form" onSubmit={e => {e.preventDefault(); if (!busy && text.trim()) void save([...data.names, text.trim()]);}}>
+        <input aria-label="Имя программы" maxLength={104} value={text} placeholder="discord.exe или *vpn*" onChange={e => setText(e.target.value)} />
+        <button className="btn btn-crimson chamfer" disabled={busy || !text.trim()}>Добавить</button>
+      </form>
+      <small className="setting-hint">Звёздочки с двух сторон означают поиск по части имени. Правила действуют сразу, включая ритуал перед игрой.</small>
+      <ul className="guard-list">{(data.locked ?? []).map(n => <li key={'locked:' + n} className="guard-locked" title="Закреплено в этой сборке — не снимается">{n}<span aria-hidden="true">🔒</span></li>)}{data.names.filter(n => !(data.locked ?? []).includes(n)).map(n => <li key={n}>{n}<button type="button" aria-label={'Снять защиту ' + n} disabled={busy} onClick={() => data.defaults.includes(n) ? setAsk(n) : save(data.names.filter(x => x !== n))}>×</button></li>)}</ul>
+      <button className="btn btn-ghost guard-reset" disabled={busy} onClick={() => save([...new Set([...data.names, ...data.defaults])])}>Вернуть стандартные правила</button>
+    </>}
+    {ask && data && (
+      <Confirm title={`Снять защиту ${ask}?`} action="Снять защиту" busy={busy} note={null} onNo={() => setAsk(null)}
+        onYes={() => { const n = ask; setAsk(null); void save(data.names.filter(x => x !== n)); }}>
+        <p>Это стандартное правило. Без него Akuma сможет завершать, отключать и убирать из автозагрузки такие программы — например, VPN. Вернуть можно кнопкой «Вернуть стандартные правила».</p>
+      </Confirm>
+    )}
+    <div role="status" className="setting-hint">{note}</div>
+  </>;
+}
