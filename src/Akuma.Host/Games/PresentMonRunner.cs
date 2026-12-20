@@ -23,11 +23,12 @@ internal sealed class PresentMonRunner : IFrameFeed
     /// <summary>How many times PresentMon was started (shown by games.status in Debug builds).</summary>
     public int Launches { get; private set; }
 
-    /// <summary>The last capture ended because the game drew nothing for <see cref="IdleLimit"/> while in the background.</summary>
-    public bool StoppedIdle { get; private set; }
+    /// <summary>Why the last capture ended: after Idle or WindowGone the game may come back and be recorded again.</summary>
+    public CaptureStop LastStop { get; private set; }
 
     public async Task<FeedResult> RunAsync(int pid, Action<string, Frame> onFrame, CancellationToken ct)
     {
+        LastStop = CaptureStop.Other;
         FileStream? pinned;
         try { pinned = Unpack(); }
         catch (UnauthorizedAccessException) { return FeedResult.NeedsAdmin; } // Program Files needs administrator rights
@@ -91,7 +92,7 @@ internal sealed class PresentMonRunner : IFrameFeed
             {
                 registration.Dispose();
                 capture.Cancel();
-                StoppedIdle = await watch;
+                LastStop = await watch;
             }
             var error = await stderr;
             if (header) return FeedResult.Ended;
@@ -105,7 +106,7 @@ internal sealed class PresentMonRunner : IFrameFeed
     /// <summary>No frames for this long while the game is not in front: it only left a window behind (exit dialog, crash box).</summary>
     internal static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(3);
 
-    private static async Task<bool> WatchGameAsync(Process game, CancellationTokenSource capture, Func<TimeSpan> sinceFrame)
+    private static async Task<CaptureStop> WatchGameAsync(Process game, CancellationTokenSource capture, Func<TimeSpan> sinceFrame)
     {
         // GameDetector confirmed a foreground window before PresentMon started.
         // It may have closed already when we make the first poll.
@@ -116,7 +117,7 @@ internal sealed class PresentMonRunner : IFrameFeed
             return await CaptureLifetime.WatchAsync(() => game.HasExited, HasWindow, capture,
                 TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(15), seenWindow: true, sinceFrame, InFront, IdleLimit);
         }
-        catch (InvalidOperationException) { capture.Cancel(); return false; }
+        catch (InvalidOperationException) { capture.Cancel(); return CaptureStop.Other; }
         catch (System.ComponentModel.Win32Exception ex)
         {
             // Protected games may deny handle access. Keep checking PID existence.

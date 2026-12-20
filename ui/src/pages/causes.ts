@@ -13,8 +13,8 @@ const CAUSES: Record<string, Cause> = {
   'gpu-power': { kanji: '電', what: 'Видеокарта упёрлась в лимит мощности', fix: 'Это нормально для тяжёлых сцен; ограничь FPS чуть ниже среднего, чтобы кадры шли ровнее.' },
   disk: { kanji: '盤', what: 'Подгрузка с диска', fix: 'Поставь игру на SSD и не качай ничего во время игры.' },
   ram: { kanji: '記', what: 'Не хватило оперативной памяти', fix: 'Закрой браузер и тяжёлые программы перед игрой.' },
-  background: { kanji: '影', what: 'Мешала фоновая программа', fix: 'Закрой её перед игрой или убери из автозагрузки.' },
-  windows: { kanji: '窓', what: 'Мешал процесс Windows', fix: 'Это часть Windows, закрывать её не нужно: обычно это обновление или проверка Защитника — дай им закончиться до игры.' },
+  background: { kanji: '影', what: 'Нагружала процессор фоновая программа', fix: 'Совпадение по времени — ещё не доказательство. Сыграй матч без неё и сравни: если просадок станет меньше, закрывай её перед игрой.' },
+  windows: { kanji: '窓', what: 'Нагружал процессор процесс Windows', fix: 'Совпадение по времени — ещё не доказательство. Обычно это обновление или проверка Защитника: если повторяется, дай им закончиться до игры. Закрывать процесс не нужно.' },
   cpu: { kanji: '脳', what: 'Упор в процессор', fix: 'Снизь настройки, нагружающие процессор: дальность прорисовки, толпы, физику.' },
   gpu: { kanji: '画', what: 'Упор в видеокарту', fix: 'Снизь разрешение рендера или тяжёлые эффекты: тени, сглаживание.' },
   unknown: { kanji: '謎', what: 'Причина не ясна', fix: 'Если повторяется — запиши ещё одну сессию для сравнения.' },
@@ -26,8 +26,13 @@ export function causeOf(code: string): Cause {
   return CAUSES[code] ?? CAUSES.unknown;
 }
 
-/** «Мешала фоновая программа chrome», otherwise the plain cause text. */
-export function dipText(cause: string, culprit: string | null): string {
+/**
+ * «в это время процессор нагружал discord (в 3 из 7 просадок)», otherwise the plain cause text.
+ * A program busy near a dip is a coincidence in time, not a proven cause: the text says what was measured, not a verdict.
+ */
+export function dipText(cause: string, culprit: string | null, seenIn?: { dips: number; total: number }): string {
   const c = causeOf(cause);
-  return (cause === 'background' || cause === 'windows') && culprit ? `${c.what} ${culprit}` : c.what;
+  if (!((cause === 'background' || cause === 'windows') && culprit)) return c.what;
+  const count = seenIn && seenIn.total > 1 ? ` (в ${seenIn.dips} из ${seenIn.total} просадок)` : '';
+  return `в это время процессор нагружал ${culprit}${count} — влияние на FPS не подтверждено`;
 }

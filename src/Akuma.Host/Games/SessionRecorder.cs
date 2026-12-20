@@ -15,6 +15,9 @@ internal sealed class SessionRecorder(SessionStore store)
     private readonly CancellationTokenSource _stop = new();
     /// <summary>Games whose capture ended while they kept running: pid and process start time (a reused pid is a new game).</summary>
     private readonly Dictionary<int, DateTime?> _finished = [];
+    // how often a still-running game came back after its window vanished or it sat drawing nothing in the background
+    private readonly Dictionary<int, int> _returns = [];
+    private const int MaxReturns = 20;
     private Task _loop = Task.CompletedTask;
     private volatile bool _adminMissing;
     private volatile int _gamePid;
@@ -87,9 +90,12 @@ internal sealed class SessionRecorder(SessionStore store)
                         GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
                     }
                     detector = new GameDetector();
-                    // the capture stopped but the game lives on: do not loop on it — unless it only sat in the background
-                    // without drawing; then it is recorded again once it is back in front
-                    if (IsRunning(pid) && !_runner.StoppedIdle) _finished[pid] = StartTime(pid);
+                    // the capture stopped but the game lives on: do not loop on it — unless its window only vanished for a while
+                    // or it sat in the background drawing nothing; then it is recorded again once the detector sees it in front
+                    // with a working window (a capture that failed, or a game that keeps coming back, is left alone)
+                    bool mayReturn = _runner.LastStop is CaptureStop.Idle or CaptureStop.WindowGone
+                                     && (_returns[pid] = _returns.GetValueOrDefault(pid) + 1) <= MaxReturns;
+                    if (IsRunning(pid) && !mayReturn) _finished[pid] = StartTime(pid);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

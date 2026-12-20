@@ -175,7 +175,7 @@ export function SessionView({ id, flip, onBack, onDeleted }: { id: string; flip:
                       <span className="dip-time">{clock(r.start, d.atS)}</span>
                       <span className="dip-kanji" aria-hidden="true">{causeOf(d.cause).kanji}</span>
                       <span className="dip-body">
-                        <b>с {formatNumber(d.fromFps, 0)} до {formatNumber(d.toFps, 0)} FPS, {formatNumber(d.seconds, 0)} с — {dipText(d.cause, d.culprit)}</b>
+                        <b>с {formatNumber(d.fromFps, 0)} до {formatNumber(d.toFps, 0)} FPS, {formatNumber(d.seconds, 0)} с — {dipText(d.cause, d.culprit, { dips: dips.filter(x => x.culprit === d.culprit).length, total: dips.length })}</b>
                         <small>{causeOf(d.cause).fix}</small>
                       </span>
                     </li>

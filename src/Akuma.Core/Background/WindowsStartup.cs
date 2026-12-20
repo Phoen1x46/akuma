@@ -69,15 +69,8 @@ public static class WindowsStartup
     /// <summary>«"target" arguments» of a .lnk file; null when it cannot be read or points nowhere.</summary>
     public static string? ShortcutCommand(string lnk)
     {
-        try
-        {
-            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-            dynamic sc = shell.CreateShortcut(lnk);
-            string target = sc.TargetPath;
-            string args = sc.Arguments;
-            return string.IsNullOrWhiteSpace(target) ? null : $"\"{target}\" {args}".Trim();
-        }
-        catch (COMException) { return null; }
+        if (Akuma.Core.Setup.ShellLink.CommandOf(lnk) is not var (target, args) || string.IsNullOrWhiteSpace(target)) return null;
+        return $"\"{target}\" {args}".Trim();
     }
 
     /// <summary>Every program a task starts: «"a.exe" -x ; "b.exe"». Task Scheduler may keep the path already in quotes.</summary>

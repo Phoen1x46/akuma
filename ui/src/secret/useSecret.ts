@@ -21,22 +21,45 @@ export const DEMON_TAB_NAMES: Record<TabId, string> = {
   settings: 'Путь',
 };
 
-// ---- demon mode: a persisted cosmetic theme, nothing else changes ----
+// ---- the theme (Settings: light / dark / as Windows) and demon mode (the secret: dark plus renamed tabs) ----
+export type Theme = 'light' | 'dark' | 'system';
+const THEME_KEY = 'akuma.theme';
 let demon = localStorage.getItem(MODE_KEY) === 'demon';
+let theme: Theme = (['light', 'dark', 'system'] as const).find(t => t === localStorage.getItem(THEME_KEY)) ?? 'light';
 const subs = new Set<() => void>();
-applyMode(demon);
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+systemDark.addEventListener?.('change', () => { if (theme === 'system') applyMode(); });
+applyMode();
 
 /** Page theme plus the host window's frame colour behind the page (no light border in the dark theme). */
-function applyMode(on: boolean) {
-  document.documentElement.dataset.mode = on ? 'demon' : '';
-  invoke('window.setDark', { dark: on }).catch(() => {});
+function applyMode() {
+  const dark = demon || theme === 'dark' || (theme === 'system' && systemDark.matches);
+  document.documentElement.dataset.mode = dark ? 'demon' : '';
+  invoke('window.setDark', { dark }).catch(() => {});
 }
 
 function setDemon(on: boolean) {
   demon = on;
   localStorage.setItem(MODE_KEY, on ? 'demon' : '');
-  applyMode(on);
+  applyMode();
   subs.forEach(notify => notify());
+}
+
+export function setTheme(t: Theme) {
+  theme = t;
+  localStorage.setItem(THEME_KEY, t);
+  applyMode();
+  subs.forEach(notify => notify());
+}
+
+export function useTheme(): Theme {
+  return useSyncExternalStore(
+    notify => {
+      subs.add(notify);
+      return () => subs.delete(notify);
+    },
+    () => theme,
+  );
 }
 
 export function useDemonMode(): boolean {

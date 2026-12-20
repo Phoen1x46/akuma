@@ -77,16 +77,15 @@ public sealed class StartupItemsTests : IDisposable
         Assert.Equal(@"""C:\A b\a.exe"" -x ; ""C:\B\b.exe""",
             WindowsStartup.TaskCommand([(@"""C:\A b\a.exe""", "-x"), (@"C:\B\b.exe", "")]));
 
-    [Fact]
-    public void Shortcut_target_is_read()
+    [Theory]
+    [InlineData("Замок.lnk")]
+    [InlineData("鬼の錠.lnk")] // outside the Russian code page too: fails with any ANSI path, not only on English Windows
+    public void Shortcut_target_is_read(string name)
     {
         Directory.CreateDirectory(_dir);
-        var lnk = Path.Combine(_dir, "Замок.lnk");
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        dynamic sc = shell.CreateShortcut(lnk);
-        sc.TargetPath = @"C:\Program Files\VPN-Lock\VPN-Lock.exe";
-        sc.Arguments = "--tray";
-        sc.Save();
+        var lnk = Path.Combine(_dir, name);
+        // Cyrillic on purpose: the CI runner is an English Windows, where the old WScript.Shell path lost the name
+        Akuma.Core.Setup.ShellLink.Create(lnk, @"C:\Program Files\VPN-Lock\VPN-Lock.exe", @"C:\", "", "--tray");
         Assert.Equal(@"""C:\Program Files\VPN-Lock\VPN-Lock.exe"" --tray", WindowsStartup.ShortcutCommand(lnk));
     }
 

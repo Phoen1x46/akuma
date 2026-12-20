@@ -17,7 +17,7 @@ const seal = (page: Page, title: string) => page.getByTestId('seal').filter({ ha
 
 test('shows score and issues', async ({ page }) => {
   await openHome(page);
-  await expect(page.getByTestId('health-score')).toHaveText('71');
+  await expect(page.getByTestId('health-score')).toHaveText('79');
   await expect(health(page)).toContainText('Есть над чем поработать');
   await expect(page.getByTestId('health-issue')).toHaveCount(3);
   await expect(issue(page, 'Проблемные устройства: 1')).toContainText('−15');
@@ -25,7 +25,7 @@ test('shows score and issues', async ({ page }) => {
 
 test('fix opens the tab', async ({ page }) => {
   await openHome(page);
-  await issue(page, 'Не применены игровые твики').getByRole('button', { name: 'Исправить' }).click();
+  await issue(page, 'Можно применить игровые твики').getByRole('button', { name: 'Посмотреть' }).click();
   await expect(page.getByRole('tab', { name: /Оптимизация/ })).toHaveAttribute('aria-selected', 'true');
 });
 
@@ -54,9 +54,9 @@ test('new seal is stamped', async ({ page }) => {
 
 test('check again recomputes', async ({ page }) => {
   await openHome(page);
-  await expect(page.getByTestId('health-score')).toHaveText('71');
+  await expect(page.getByTestId('health-score')).toHaveText('79');
   await page.getByRole('button', { name: 'Проверить снова' }).click();
-  await expect(page.getByTestId('health-score')).toHaveText('71');
+  await expect(page.getByTestId('health-score')).toHaveText('79');
   const calls = await page.evaluate(() => (window as unknown as { __AKUMA_MOCK_CALLS__: Record<string, number> }).__AKUMA_MOCK_CALLS__['home.health']);
   expect(calls).toBe(2);
 });
@@ -66,7 +66,7 @@ test('reduced motion: score shows at once', async ({ page }) => {
   await openHome(page);
   const score = page.getByTestId('health-score');
   await score.waitFor();
-  expect(await score.textContent()).toBe('71'); // the very first frame, not after a count-up
+  expect(await score.textContent()).toBe('79'); // the very first frame, not after a count-up
 });
 
 test('failed check says so', async ({ page }) => {

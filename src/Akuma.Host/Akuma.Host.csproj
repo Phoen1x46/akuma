@@ -9,7 +9,7 @@
     <AssemblyName>Akuma</AssemblyName>
     <RootNamespace>Akuma.Host</RootNamespace>
     <ApplicationIcon>akuma.ico</ApplicationIcon>
-    <Version>0.9.5</Version>
+    <Version>0.9.6</Version>
     <Product>Akuma</Product>
     <Company>Akuma</Company>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

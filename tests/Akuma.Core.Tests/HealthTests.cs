@@ -22,10 +22,10 @@ public sealed class HealthTests
     {
         var r = Health.Rate(Perfect with { DriverProblems = 3, TweaksToApply = 12, JunkBytes = 2 * Gb, StartupEnabled = 9 }, Now);
         Assert.Equal(30, r.Issues.Single(i => i.Key == "drivers").Penalty);
-        Assert.Equal(14, r.Issues.Single(i => i.Key == "tweaks").Penalty);
+        Assert.Equal(0, r.Issues.Single(i => i.Key == "tweaks").Penalty); // a suggestion, not a fault
         Assert.Equal(6, r.Issues.Single(i => i.Key == "junk").Penalty);
         Assert.Equal(5, r.Issues.Single(i => i.Key == "startup").Penalty);
-        Assert.Equal(100 - 30 - 14 - 6 - 5, r.Score);
+        Assert.Equal(100 - 30 - 6 - 5, r.Score);
         Assert.Equal("drivers", r.Issues.Single(i => i.Key == "drivers").Tab);
         Assert.Equal("Проблемные устройства: 3", r.Issues.Single(i => i.Key == "drivers").Title);
     }
@@ -34,7 +34,7 @@ public sealed class HealthTests
     public void Score_never_below_zero()
     {
         var r = Health.Rate(new(9, 3, 40 * Gb, 30, 20, "D", Now.AddHours(-2)), Now);
-        Assert.Equal(100 - 30 - 20 - 12 - 10 - 14 - 10, r.Score); // 4: all caps
+        Assert.Equal(100 - 30 - 20 - 12 - 10 - 10, r.Score); // 18: all caps
         Assert.True(r.Score >= 0);
         Assert.Equal("Демону нужна помощь", r.Verdict);
     }

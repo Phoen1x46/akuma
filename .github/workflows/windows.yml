@@ -1,9 +1,13 @@
 name: Windows checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
 permissions:
   contents: read
 jobs:
-  test:
+  core:
     runs-on: windows-2022
     timeout-minutes: 30
     steps:
@@ -16,6 +20,24 @@ jobs:
           node-version: '24'
       - name: Build UI, verify PresentMon, test core and publish x64
         run: ./build.ps1
+      - name: Package the release archives from this checked build
+        run: ./scripts/package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+  ui:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install UI dependencies
+        working-directory: ui
+        run: npm ci --no-audit --no-fund
       - name: Install Chromium
         working-directory: ui
         run: npx playwright install chromium

@@ -33,17 +33,38 @@ public static class ShellLink
         void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
     }
 
-    public static void Create(string lnk, string target, string workDir, string description)
+    public static void Create(string lnk, string target, string workDir, string description, string arguments = "")
     {
         var link = (IShellLinkW)new CShellLink();
         try
         {
             link.SetPath(target);
+            if (arguments.Length > 0) link.SetArguments(arguments);
             link.SetWorkingDirectory(workDir);
             link.SetDescription(description);
             link.SetIconLocation(target, 0);
             ((IPersistFile)link).Save(lnk, true);
         }
+        finally { Marshal.FinalReleaseComObject(link); }
+    }
+
+    /// <summary>
+    /// What the shortcut starts — target with environment variables expanded, and its arguments; null when it cannot be read.
+    /// Unicode all the way: WScript.Shell lost non-ASCII names (a «Замок.lnk» on an English Windows).
+    /// </summary>
+    public static (string Target, string Arguments)? CommandOf(string lnk)
+    {
+        var link = (IShellLinkW)new CShellLink();
+        try
+        {
+            ((IPersistFile)link).Load(lnk, 0);
+            var path = new StringBuilder(1024);
+            link.GetPath(path, path.Capacity, IntPtr.Zero, 0);
+            var args = new StringBuilder(4096);
+            link.GetArguments(args, args.Capacity);
+            return path.Length > 0 ? (path.ToString(), args.ToString()) : null;
+        }
+        catch (Exception ex) when (ex is COMException or FileNotFoundException or UnauthorizedAccessException) { return null; }
         finally { Marshal.FinalReleaseComObject(link); }
     }
 

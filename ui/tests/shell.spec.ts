@@ -69,7 +69,7 @@ test('reduced motion toggle', async ({ page }) => {
 test('settings shows version', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('tab', { name: /Настройки/ }).click();
-  await expect(page.getByTestId('app-version')).toContainText('0.9.5');
+  await expect(page.getByTestId('app-version')).toContainText('0.9.6');
 });
 
 test('reduced motion switch is locked on when Windows asks for it', async ({ page }) => {

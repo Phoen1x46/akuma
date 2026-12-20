@@ -1,0 +1,48 @@
+name: Ошибка
+description: Что-то работает не так
+labels: [ошибка]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо! Перед отправкой убери из текста и журналов личные данные: имя пользователя в путях (`C:\Users\…`), названия своих файлов и т. п.
+  - type: input
+    id: version
+    attributes:
+      label: Версия Akuma
+      placeholder: 0.9.6
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows
+      description: Редакция и сборка — «Параметры» → «Система» → «О системе».
+      placeholder: Windows 11 Pro 24H2 (26100)
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Процессор и видеокарта, версия драйвера
+      placeholder: Ryzen 5 7600, Radeon RX 7800 XT, Adrenalin 26.1.1
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Игра и режим окна (если ошибка связана с записью)
+      placeholder: Dota 2, полноэкранный в окне
+  - type: textarea
+    id: steps
+    attributes:
+      label: Что делал, что ожидал и что произошло
+      description: По шагам, с примерным временем.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Журнал ошибок (по желанию)
+      description: Файл `error.log` из `%ProgramData%\Akuma\users\…`. Проверь его на личные данные перед вставкой.
+      render: text

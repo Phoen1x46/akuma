@@ -59,6 +59,8 @@ internal static class HostApi
         router.Register<DarkParams, bool>("window.setDark", p => { form.SetDark(p.Dark); return Done; });
         router.Register("app.exit", () => { form.BeginInvoke(form.ExitApp); return Done; });
         router.Register("app.info", () => Task.Run(SystemInfoReader.Read));
+        // something the user should know once at start (an unfinished move of old data); null when all is well
+        router.Register("app.notice", () => Task.FromResult(DataFolder.Problem));
 
         StartTelemetry(form);
         Games.GamesApi.Register(router, form);

@@ -1,4 +1,4 @@
-Akuma 0.9.5 | Third-party notices
+Akuma 0.9.6 | Third-party notices
 
 PresentMon 2.6.1
 

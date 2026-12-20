@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createSlashPicker, KatanaSlash, PageTransition } from './components/KatanaTransition';
 import { Splash } from './components/Splash';
-import { Stamps } from './components/Stamp';
+import { Stamps, stamp } from './components/Stamp';
+import { invoke } from './bridge';
 import { TitleBar } from './components/TitleBar';
 import { useAppInfo, useReducedMotion } from './hooks/hooks';
 import { GamesPage } from './pages/GamesPage';
@@ -44,6 +45,11 @@ export function App() {
   useEffect(() => {
     if (splash) sessionStorage.setItem(SPLASH_KEY, '1');
   }, [splash]);
+
+  // once per start: e.g. old data that could not be moved yet — the user should hear it, not find it in a log
+  useEffect(() => {
+    invoke<string | null>('app.notice').then(n => { if (n) stamp({ kanji: '告', title: 'Важно', text: n }, 15000); }).catch(() => {});
+  }, []);
 
   const go = (id: TabId) => {
     if (id === tab) return;

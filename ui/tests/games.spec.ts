@@ -97,7 +97,7 @@ test('protected culprit shows lock and no advice', async ({ page }) => {
   await expect(vpn).toContainText('Защищено');
   await expect(vpn).not.toContainText('Закрой');
   const chrome = page.getByTestId('culprit').filter({ hasText: 'chrome' });
-  await expect(chrome).toContainText('Закрой её перед игрой');
+  await expect(chrome).toContainText('Сыграй матч без неё');
   await expect(chrome).not.toContainText('Защищено');
   const defender = page.getByTestId('culprit').filter({ hasText: 'MsMpEng' });
   await expect(defender).toContainText('Это часть Windows');

@@ -11,3 +11,4 @@ publish/
 *.tsbuildinfo
 src/Akuma.Host/tools/
 publish-personal/
+release/

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { invoke } from '../bridge';
 import { Confirm } from './clean/common';
+import { setTheme, useTheme, type Theme } from '../secret/useSecret';
 import { OniMask } from '../components/OniMask';
 import { PageHeader } from '../components/PageHeader';
 import { setReducedMotion, useAppInfo, useReducedMotion } from '../hooks/hooks';
@@ -35,6 +36,8 @@ export function SettingsPage() {
   const info = useAppInfo();
   const [follow, setFollow] = useState(() => localStorage.getItem('akuma.follow') !== '0');
   const systemReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const theme = useTheme();
+  const themes: [Theme, string][] = [['light', 'Светлая'], ['dark', 'Тёмная'], ['system', 'Как в Windows']];
 
   return (
     <div className="settings">
@@ -43,6 +46,12 @@ export function SettingsPage() {
       <div className="settings-grid">
         <section className="card chamfer" data-stagger>
           <h3 className="card-title">Интерфейс</h3>
+          <div className="setting-theme" role="radiogroup" aria-label="Тема">
+            <span className="setting-theme-label">Тема</span>
+            {themes.map(([id, label]) => (
+              <button key={id} type="button" role="radio" aria-checked={theme === id} className={theme === id ? 'on' : undefined} onClick={() => setTheme(id)}>{label}</button>
+            ))}
+          </div>
           <Switch
             label="Уменьшенные анимации"
             hint={

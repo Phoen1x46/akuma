@@ -5,8 +5,8 @@ export interface HomeMockOptions { perfectPc?: boolean; newSeal?: boolean; healt
 
 const ISSUES: HealthIssue[] = [
   { key: 'drivers', title: 'Проблемные устройства: 1', text: 'Устройство с ошибкой или без драйвера может работать плохо или не работать вовсе.', penalty: 15, tab: 'drivers' },
-  { key: 'tweaks', title: 'Не применены игровые твики: 4', text: 'Безопасные настройки Windows для игр — каждый можно откатить.', penalty: 8, tab: 'tweaks' },
   { key: 'junk', title: 'Мусора: 2,4 ГБ', text: 'Временные файлы, старые обновления и кэш, которые можно удалить без вреда.', penalty: 6, tab: 'clean' },
+  { key: 'tweaks', title: 'Можно применить игровые твики: 4', text: 'Необязательные настройки Windows для игр — каждый можно откатить.', penalty: 0, tab: 'tweaks' },
 ];
 
 const seal = (id: string, kanji: string, title: string, text: string, at: string | null): SealView => ({ id, kanji, title, text, at });

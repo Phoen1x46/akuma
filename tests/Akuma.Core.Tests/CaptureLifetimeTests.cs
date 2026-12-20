@@ -25,10 +25,11 @@ public class CaptureLifetimeTests
     public async Task ConfirmedWindowAlreadyGoneAtFirstPoll()
     {
         using var capture = new CancellationTokenSource();
-        await CaptureLifetime.WatchAsync(() => false, () => false, capture,
+        var stop = await CaptureLifetime.WatchAsync(() => false, () => false, capture,
             TimeSpan.FromMilliseconds(5), TimeSpan.FromMilliseconds(10), seenWindow: true)
             .WaitAsync(TimeSpan.FromSeconds(3));
         Assert.True(capture.IsCancellationRequested);
+        Assert.Equal(CaptureStop.WindowGone, stop); // the game may still show a window later and be recorded again
     }
 
     [Fact]
@@ -36,9 +37,10 @@ public class CaptureLifetimeTests
     {
         using var capture = new CancellationTokenSource();
         int polls = 0;
-        await CaptureLifetime.WatchAsync(() => ++polls == 3, () => true, capture,
+        var stop = await CaptureLifetime.WatchAsync(() => ++polls == 3, () => true, capture,
             TimeSpan.FromMilliseconds(1), TimeSpan.FromSeconds(15)).WaitAsync(TimeSpan.FromSeconds(3));
         Assert.True(capture.IsCancellationRequested);
+        Assert.Equal(CaptureStop.Exited, stop);
     }
 
     [Fact]
@@ -56,11 +58,11 @@ public class CaptureLifetimeTests
     public async Task NoFramesInTheBackgroundStopsCaptureHeldByALeftoverWindow()
     {
         using var capture = new CancellationTokenSource();
-        bool idle = await CaptureLifetime.WatchAsync(() => false, () => true, capture, TimeSpan.FromMilliseconds(2), TimeSpan.FromSeconds(15),
+        var stop = await CaptureLifetime.WatchAsync(() => false, () => true, capture, TimeSpan.FromMilliseconds(2), TimeSpan.FromSeconds(15),
             seenWindow: true, sinceFrame: () => TimeSpan.FromMinutes(4), inFront: () => false, idleLimit: TimeSpan.FromMinutes(3))
             .WaitAsync(TimeSpan.FromSeconds(3));
         Assert.True(capture.IsCancellationRequested);
-        Assert.True(idle); // the game lives on: it may be recorded again once it is back in front
+        Assert.Equal(CaptureStop.Idle, stop); // the game lives on: it may be recorded again once it is back in front
     }
 
     [Fact]

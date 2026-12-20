@@ -29,34 +29,16 @@ internal static class DataFolder
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or SystemException)
         {
-            Problem = ex.Message;
+            Problem = $"Защищённая папка данных недоступна, Akuma работает со старой папкой: {ex.Message}";
             return Old;
         }
     }
 
     static void Migrate(string dir)
     {
-        var mark = Path.Combine(dir, ".migrated");
-        if (File.Exists(mark)) return;
-        if (Directory.Exists(Old) && !new DirectoryInfo(Old).Attributes.HasFlag(FileAttributes.ReparsePoint))
-        {
-            foreach (var name in new[] { "journal.json", "ritual.json", "seals.json", "nvidia-journal.json", "widget.json" })
-                Copy(Path.Combine(Old, name), Path.Combine(dir, name));
-            foreach (var sub in new[] { "sessions", "backups" })
-            {
-                var from = new DirectoryInfo(Path.Combine(Old, sub));
-                if (!from.Exists || from.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
-                Directory.CreateDirectory(Path.Combine(dir, sub));
-                foreach (var f in from.EnumerateFiles())
-                    if (!f.Attributes.HasFlag(FileAttributes.ReparsePoint)) Copy(f.FullName, Path.Combine(dir, sub, f.Name));
-            }
-        }
-        File.WriteAllText(mark, "");
-    }
-
-    static void Copy(string from, string to)
-    {
-        try { if (File.Exists(from) && !File.Exists(to)) File.Copy(from, to); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        var skipped = Akuma.Core.Setup.DataMigration.Run(Old, dir);
+        if (skipped.Count > 0)
+            Problem = $"Часть данных старой версии пока не перенесена (занята другой программой): {string.Join(", ", skipped.Take(5))}" +
+                      (skipped.Count > 5 ? $" и ещё {skipped.Count - 5}" : "") + ". Akuma попробует снова при следующем запуске.";
     }
 }

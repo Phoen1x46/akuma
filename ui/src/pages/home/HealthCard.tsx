@@ -42,12 +42,12 @@ export function HealthCard({ health, error, checking, onCheck, go }: {
           <ul className="health-issues">
             {health.issues.map((i, n) => (
               <li key={i.key} className="health-issue" data-testid="health-issue" style={{ '--i': n } as CSSProperties}>
-                <span className="health-penalty">−{i.penalty}</span>
+                <span className="health-penalty">{i.penalty > 0 ? `−${i.penalty}` : 'совет'}</span>
                 <span className="health-what">
                   <b>{i.title}</b>
                   <small>{i.text}</small>
                 </span>
-                <button type="button" className="btn btn-crimson chamfer" onClick={() => go(i.tab as TabId)}>Исправить</button>
+                <button type="button" className="btn btn-crimson chamfer" onClick={() => go(i.tab as TabId)}>{i.penalty > 0 ? 'Исправить' : 'Посмотреть'}</button>
               </li>
             ))}
           </ul>

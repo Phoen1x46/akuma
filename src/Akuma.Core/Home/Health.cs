@@ -38,8 +38,9 @@ public static class Health
             Add("startup", $"В автозагрузке программ: {startup}", "Каждая из них запускается вместе с Windows и отнимает память и время загрузки.",
                 startup > 12 ? 10 : 5, "clean");
         if (f.TweaksToApply is int tweaks && tweaks > 0)
-            Add("tweaks", $"Не применены игровые твики: {tweaks}", "Безопасные настройки Windows для игр — каждый можно откатить.",
-                Math.Min(14, 2 * tweaks), "tweaks");
+            // a suggestion, not a fault: an untouched Windows is healthy, so it costs no points
+            Add("tweaks", $"Можно применить игровые твики: {tweaks}", "Необязательные настройки Windows для игр — каждый можно откатить.",
+                0, "tweaks");
         if (f.LastRank is "C" or "D" && f.LastSessionAt is { } at && now - at <= TimeSpan.FromDays(14))
             Add("session", $"Последняя игра — ранг {f.LastRank}", "В последней сессии было много рывков: разбор покажет, что мешало.",
                 f.LastRank == "D" ? 10 : 5, "games");

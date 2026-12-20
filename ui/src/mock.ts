@@ -12,6 +12,7 @@ export interface MockOptions {
   gpu?: null;
   /** rules locked by a personal build (cannot be removed) */
   lockedGuards?: string[];
+  notice?: string;
   win10?: boolean;
   graphics?: 'amd' | 'intel';
   missingRam?: boolean;
@@ -59,7 +60,7 @@ declare global {
 let widgetOn = false;
 
 const info: AppInfo = {
-  version: '0.9.5-dev',
+  version: '0.9.6-dev',
   os: 'Windows 11 Pro (26300)',
   cpu: '12th Gen Intel(R) Core(TM) i5-12600KF',
   gpu: 'NVIDIA GeForce RTX 3070 Ti',
@@ -77,6 +78,7 @@ export function mockInvoke(method: string, params?: unknown): Promise<unknown> {
   const calls = (window.__AKUMA_MOCK_CALLS__ ??= {});
   calls[method] = (calls[method] ?? 0) + 1;
   switch (method) {
+    case 'app.notice': return Promise.resolve(opts().notice ?? null);
     case 'guards.list': return Promise.resolve({ names: guards, defaults, locked: opts().lockedGuards ?? [] });
     case 'guards.save': guards = (params as {names:string[]}).names; return Promise.resolve(guards);
     case 'window.fullscreen': return Promise.resolve(fullscreen);

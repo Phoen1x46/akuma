@@ -56,6 +56,25 @@ test('removing a standard VPN rule asks first',async({page})=>{
   await page.getByRole('button',{name:'Снять защиту',exact:true}).click();
   await expect(page.getByRole('button',{name:'Снять защиту *vpn*',exact:true})).toHaveCount(0);
 });
+test('the dark theme is a plain setting and keeps the usual tab names',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('tab',{name:'Настройки'}).click();
+  await page.getByRole('radio',{name:'Тёмная'}).click();
+  await expect(page.locator('html')).toHaveAttribute('data-mode','demon');
+  await expect(page.getByRole('tab',{name:'Мониторинг'})).toBeVisible(); // the renamed tabs stay a secret of demon mode
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-mode','demon');
+  await page.getByRole('radio',{name:'Светлая'}).click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-mode','demon');
+});
+test('a background program near a dip is reported as a coincidence, not a verdict',async({page})=>{
+  await page.goto('/');
+  await page.getByRole('tab',{name:'Игры'}).click();
+  await page.getByTestId('session-card').filter({hasText:'Counter-Strike 2'}).first().click();
+  const dip=page.getByTestId('dip').filter({hasText:'процессор нагружал'}).first();
+  await expect(dip).toContainText('влияние на FPS не подтверждено');
+  await expect(page.getByText('Мешала фоновая программа')).toHaveCount(0);
+});
 test('session adjusts and restores only the game profile',async({page})=>{
   await page.getByRole('tab',{name:'Игры'}).click();
   await page.getByTestId('session-card').first().click();
