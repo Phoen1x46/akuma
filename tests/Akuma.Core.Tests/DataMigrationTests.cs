@@ -39,13 +39,47 @@ public sealed class DataMigrationTests : IDisposable
         Assert.True(File.Exists(Path.Combine(New, DataMigration.Mark)));
     }
 
-    [Fact]
-    public void Interface_settings_are_carried_over_but_never_replace_new_ones()
+    static readonly string Ls = Path.Combine("WebView2", "EBWebView", "Default", "Local Storage", "leveldb");
+
+    void OldSettings(string text)
     {
-        var ls = Path.Combine("WebView2", "EBWebView", "Default", "Local Storage", "leveldb");
-        Directory.CreateDirectory(Path.Combine(Old, ls));
-        File.WriteAllText(Path.Combine(Old, ls, "000003.log"), "theme");
+        Directory.CreateDirectory(Path.Combine(Old, Ls));
+        File.WriteAllText(Path.Combine(Old, Ls, "000003.log"), text);
+    }
+
+    [Fact]
+    public void Locked_settings_are_retried_even_after_WebView2_made_an_empty_profile()
+    {
+        OldSettings("theme=dark");
+        using (new FileStream(Path.Combine(Old, Ls, "000003.log"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.Contains("настройки интерфейса", DataMigration.Run(Old, New));
+            Assert.False(File.Exists(Path.Combine(New, DataMigration.SettingsMark)));
+        }
+        Directory.CreateDirectory(Path.Combine(New, Ls)); // WebView2 started meanwhile with default settings
+        File.WriteAllText(Path.Combine(New, Ls, "000003.log"), "defaults");
+
         Assert.Empty(DataMigration.Run(Old, New));
-        Assert.Equal("theme", File.ReadAllText(Path.Combine(New, ls, "000003.log")));
+        Assert.Equal("theme=dark", File.ReadAllText(Path.Combine(New, Ls, "000003.log")));
+        Assert.True(File.Exists(Path.Combine(New, DataMigration.SettingsMark)));
+    }
+
+    [Fact]
+    public void Settings_are_moved_for_users_whose_0_9_5_already_marked_the_move_done()
+    {
+        OldSettings("theme=dark");
+        File.WriteAllText(Path.Combine(New, DataMigration.Mark), ""); // left by 0.9.5, which never moved the settings
+        Assert.Empty(DataMigration.Run(Old, New));
+        Assert.Equal("theme=dark", File.ReadAllText(Path.Combine(New, Ls, "000003.log")));
+    }
+
+    [Fact]
+    public void Settings_the_new_profile_already_has_are_kept()
+    {
+        OldSettings("theme=dark");
+        Directory.CreateDirectory(Path.Combine(New, Ls));
+        File.WriteAllText(Path.Combine(New, Ls, "000003.log"), "chosen in 0.9.6");
+        Assert.Empty(DataMigration.Run(Old, New));
+        Assert.Equal("chosen in 0.9.6", File.ReadAllText(Path.Combine(New, Ls, "000003.log")));
     }
 }

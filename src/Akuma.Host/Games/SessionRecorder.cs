@@ -16,7 +16,8 @@ internal sealed class SessionRecorder(SessionStore store)
     /// <summary>Games whose capture ended while they kept running: pid and process start time (a reused pid is a new game).</summary>
     private readonly Dictionary<int, DateTime?> _finished = [];
     // how often a still-running game came back after its window vanished or it sat drawing nothing in the background
-    private readonly Dictionary<int, int> _returns = [];
+    // keyed by pid and its start time: Windows may give a closed game's pid to another program
+    private readonly Dictionary<(int Pid, DateTime? Started), int> _returns = [];
     private const int MaxReturns = 20;
     private Task _loop = Task.CompletedTask;
     private volatile bool _adminMissing;
@@ -93,8 +94,11 @@ internal sealed class SessionRecorder(SessionStore store)
                     // the capture stopped but the game lives on: do not loop on it — unless its window only vanished for a while
                     // or it sat in the background drawing nothing; then it is recorded again once the detector sees it in front
                     // with a working window (a capture that failed, or a game that keeps coming back, is left alone)
-                    bool mayReturn = _runner.LastStop is CaptureStop.Idle or CaptureStop.WindowGone
-                                     && (_returns[pid] = _returns.GetValueOrDefault(pid) + 1) <= MaxReturns;
+                    // games that have closed leave no count behind
+                    foreach (var gone in _returns.Keys.Where(k => !IsRunning(k.Pid) || StartTime(k.Pid) != k.Started).ToList()) _returns.Remove(gone);
+                    var key = (pid, StartTime(pid));
+                    bool mayReturn = _runner.LastStop is CaptureStop.Idle or CaptureStop.WindowGone && IsRunning(pid)
+                                     && (_returns[key] = _returns.GetValueOrDefault(key) + 1) <= MaxReturns;
                     if (IsRunning(pid) && !mayReturn) _finished[pid] = StartTime(pid);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)

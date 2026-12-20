@@ -15,20 +15,63 @@ public static class DataMigration
     // carried over, not the whole browser profile
     static readonly string LocalStorage = Path.Combine("WebView2", "EBWebView", "Default", "Local Storage");
 
+    /// <summary>The interface settings have their own mark: 0.9.5 set <see cref="Mark"/> without moving them at all.</summary>
+    public const string SettingsMark = ".settings-migrated";
+    // set while a settings copy failed: the next start replaces whatever empty profile WebView2 made in between
+    const string SettingsPending = ".settings-pending";
+
     /// <returns>Names that could not be copied this time (empty when the move is complete).</returns>
     public static IReadOnlyList<string> Run(string oldDir, string newDir)
     {
-        if (File.Exists(Path.Combine(newDir, Mark))) return [];
         var skipped = new List<string>();
-        if (Directory.Exists(oldDir) && !IsLink(oldDir))
+        bool usable = Directory.Exists(oldDir) && !IsLink(oldDir);
+        if (!File.Exists(Path.Combine(newDir, Mark)))
         {
-            foreach (var name in Files) Copy(Path.Combine(oldDir, name), Path.Combine(newDir, name), name, skipped);
-            foreach (var sub in Folders) CopyFolder(Path.Combine(oldDir, sub), Path.Combine(newDir, sub), sub, recursive: false, skipped);
-            if (!Directory.Exists(Path.Combine(newDir, LocalStorage))) // the new profile already has its own settings: keep them
-                CopyFolder(Path.Combine(oldDir, LocalStorage), Path.Combine(newDir, LocalStorage), "настройки интерфейса", recursive: true, skipped);
+            if (usable)
+            {
+                foreach (var name in Files) Copy(Path.Combine(oldDir, name), Path.Combine(newDir, name), name, skipped);
+                foreach (var sub in Folders) CopyFolder(Path.Combine(oldDir, sub), Path.Combine(newDir, sub), sub, recursive: false, skipped);
+            }
+            if (skipped.Count == 0) File.WriteAllText(Path.Combine(newDir, Mark), "");
         }
-        if (skipped.Count == 0) File.WriteAllText(Path.Combine(newDir, Mark), "");
+        if (!File.Exists(Path.Combine(newDir, SettingsMark)))
+        {
+            if (!usable || MoveSettings(oldDir, newDir)) File.WriteAllText(Path.Combine(newDir, SettingsMark), "");
+            else skipped.Add("настройки интерфейса");
+        }
         return skipped;
+    }
+
+    /// <summary>
+    /// All of the old local storage or nothing: copied into a side folder first and put in place only when every file made it.
+    /// A profile already there is kept — unless it was made after an earlier failed attempt (then it holds only defaults).
+    /// </summary>
+    static bool MoveSettings(string oldDir, string newDir)
+    {
+        var from = Path.Combine(oldDir, LocalStorage);
+        var to = Path.Combine(newDir, LocalStorage);
+        var pending = Path.Combine(newDir, SettingsPending);
+        if (!Directory.Exists(from) || IsLink(from)) return true;              // nothing to move
+        if (Directory.Exists(to) && !File.Exists(pending)) return true;        // the new profile has its own settings
+        var side = to + ".incoming";
+        try
+        {
+            if (Directory.Exists(side)) Directory.Delete(side, true);
+            var failed = new List<string>();
+            CopyFolder(from, side, "", recursive: true, failed);
+            if (failed.Count > 0) throw new IOException("locked");
+            if (Directory.Exists(to)) Directory.Delete(to, true);
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            Directory.Move(side, to);
+            File.Delete(pending);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try { if (Directory.Exists(side)) Directory.Delete(side, true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            try { File.WriteAllText(pending, ""); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return false;
+        }
     }
 
     static void CopyFolder(string from, string to, string label, bool recursive, List<string> skipped)

@@ -80,7 +80,8 @@ public sealed class RecorderFlow(IFrameFeed feed, Func<double, SensorSample> sam
 
         foreach (var c in chains.Values) c.Flush();
         var (frames, offset) = Join(chains.Values);
-        if (FrameMath.Summarize(frames).Seconds < MinSeconds) return null;
+        chains.Clear(); // the joined list holds the frames now: the chains' copies can go before the analysis needs memory
+        if (FrameMath.PlaySeconds(frames) < MinSeconds) return null; // a plain sum, not a second full analysis
         // the session starts with its first chain: sensors move onto that timeline
         var aligned = sensors.Select(s => s with { T = s.T - offset }).Where(s => s.T >= 0).ToList();
         var record = SessionAnalyzer.Analyze(game, exe, start.Value.AddSeconds(offset), frames, aligned, gpuName);

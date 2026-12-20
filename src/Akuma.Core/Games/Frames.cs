@@ -19,24 +19,49 @@ public static class FrameMath
     const int StutterMinHistory = 10;
     const double BoundShare = 0.85;
 
+    static bool IsPlay(Frame f) => f.FrameMs > 0 && f.FrameMs <= PauseMs;
+
+    /// <summary>Seconds of real play (pauses left out), without a full analysis.</summary>
+    public static double PlaySeconds(IReadOnlyList<Frame> frames)
+    {
+        double ms = 0;
+        for (int i = 0; i < frames.Count; i++) if (IsPlay(frames[i])) ms += frames[i].FrameMs;
+        return ms / 1000;
+    }
+
+    // one pass over the frames and one array of frame times: a two-hour session at 240 FPS is 1.7 million frames,
+    // and a copied list of them per step used to triple the memory at the end of a session
     public static FrameSummary Summarize(IReadOnlyList<Frame> frames)
     {
-        var play = frames.Where(f => f.FrameMs > 0 && f.FrameMs <= PauseMs).ToList();
-        if (play.Count == 0) return new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Rank(0), 0, 0);
+        int count = 0, gpuBound = 0, cpuBound = 0;
+        double totalMs = 0;
+        for (int i = 0; i < frames.Count; i++)
+        {
+            var f = frames[i];
+            if (!IsPlay(f)) continue;
+            count++;
+            totalMs += f.FrameMs;
+            if (GpuBound(f)) gpuBound++;
+            else if (CpuBound(f)) cpuBound++;
+        }
+        if (count == 0) return new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Rank(0), 0, 0);
 
-        double totalMs = play.Sum(f => f.FrameMs);
+        var sorted = new double[count];
+        for (int i = 0, k = 0; i < frames.Count; i++) if (IsPlay(frames[i])) sorted[k++] = frames[i].FrameMs;
+        Array.Sort(sorted);
+        Array.Reverse(sorted);
+
         double seconds = totalMs / 1000;
-        double avg = 1000 * play.Count / totalMs;
-        var sorted = play.Select(f => f.FrameMs).OrderByDescending(x => x).ToArray();
+        double avg = 1000 * count / totalMs;
         double low1 = LowFps(sorted, 0.01), low01 = LowFps(sorted, 0.001);
         int stutters = StutterIndexes(frames).Count;
         double perMin = stutters / (seconds / 60);
         int smooth = Smoothness(low1, avg, perMin);
 
-        return new(play.Count, seconds, avg, low1, low01,
+        return new(count, seconds, avg, low1, low01,
             Percentile(sorted, 0.5), Percentile(sorted, 0.99), stutters, perMin, smooth, Rank(smooth),
-            100.0 * play.Count(GpuBound) / play.Count,
-            100.0 * play.Count(CpuBound) / play.Count);
+            100.0 * gpuBound / count,
+            100.0 * cpuBound / count);
     }
 
     /// <summary>Кадр упёрся в видеокарту: она была занята ≥ 85 % времени кадра.</summary>
@@ -50,6 +75,7 @@ public static class FrameMath
     {
         var result = new List<int>();
         var window = new Queue<double>(StutterWindow);
+        var scratch = new double[StutterWindow]; // reused for every median: a new array per frame was ~2 GB of garbage per 2 h at 240 FPS
         bool inStutter = false;
         for (int i = 0; i < frames.Count; i++)
         {
@@ -58,7 +84,8 @@ public static class FrameMath
             bool slow = false;
             if (window.Count >= StutterMinHistory)
             {
-                double m = Median(window);
+                window.CopyTo(scratch, 0);
+                double m = MedianInPlace(scratch.AsSpan(0, window.Count));
                 slow = ms > Math.Max(2 * m, m + 10);
             }
             if (slow && !inStutter) result.Add(i);
@@ -71,29 +98,33 @@ public static class FrameMath
 
     public static IReadOnlyList<SecondBucket> Buckets(IReadOnlyList<Frame> frames)
     {
-        var bySecond = new SortedDictionary<int, List<double>>();
+        // frames come in time order: one second is gathered at a time in a reused buffer,
+        // instead of keeping every frame time of the session in per-second lists
+        var result = new List<SecondBucket>();
+        var current = new List<double>();
+        int second = -1;
+        void Flush()
+        {
+            if (current.Count == 0) return;
+            while (result.Count < second) result.Add(new(result.Count, null, null, null)); // seconds without frames
+            double sum = 0, max = 0;
+            foreach (var ms in current) { sum += ms; max = Math.Max(max, ms); }
+            var span = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(current);
+            result.Add(new(second, 1000 * current.Count / sum, max, MedianInPlace(span)));
+            current.Clear();
+        }
         double t = 0;
         foreach (var f in frames)
         {
             if (f.FrameMs > 0 && f.FrameMs <= PauseMs)
             {
                 int s = (int)(t / 1000);
-                if (!bySecond.TryGetValue(s, out var list)) bySecond[s] = list = [];
-                list.Add(f.FrameMs);
+                if (s != second) { Flush(); second = s; }
+                current.Add(f.FrameMs);
             }
             t += Math.Max(0, f.FrameMs);
         }
-        if (bySecond.Count == 0) return [];
-
-        int last = bySecond.Keys.Last();
-        var result = new List<SecondBucket>(last + 1);
-        for (int s = 0; s <= last; s++)
-        {
-            if (bySecond.TryGetValue(s, out var ms))
-                result.Add(new(s, 1000 * ms.Count / ms.Sum(), ms.Max(), Median(ms)));
-            else
-                result.Add(new(s, null, null, null));
-        }
+        Flush();
         return result;
     }
 
@@ -125,6 +156,13 @@ public static class FrameMath
     {
         int rank = (int)Math.Ceiling(p * sortedDesc.Length);
         return sortedDesc[sortedDesc.Length - Math.Max(1, rank)];
+    }
+
+    static double MedianInPlace(Span<double> a)
+    {
+        a.Sort();
+        int mid = a.Length / 2;
+        return a.Length % 2 == 1 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
     }
 
     static double Median(IEnumerable<double> values)
