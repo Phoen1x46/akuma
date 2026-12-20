@@ -41,6 +41,10 @@ public sealed class InstallerTests : IDisposable
         // the running exe says 0.8.0.0, the registry says "0.8.0": the same version
         Assert.Equal(Offer.OpenInstalled, Installer.Decide(new(0, 8, 0, 0), Version.Parse("0.8.0")));
         Assert.Equal(Offer.Update, Installer.Decide(new(0, 8, 1, 0), Version.Parse("0.8.0")));
+        // a fixed build under the same number updates the first one; an older or the same build just opens what is installed
+        Assert.Equal(Offer.Update, Installer.Decide(new(0, 9, 6, 0), Version.Parse("0.9.6"), newerBuild: true));
+        Assert.Equal(Offer.OpenInstalled, Installer.Decide(new(0, 9, 6, 0), Version.Parse("0.9.6"), newerBuild: false));
+        Assert.Equal(Offer.OpenInstalled, Installer.Decide(new(0, 9, 5, 0), Version.Parse("0.9.6"), newerBuild: true));
     }
 
     [Fact]

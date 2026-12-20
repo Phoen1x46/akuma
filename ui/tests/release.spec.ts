@@ -42,11 +42,13 @@ test('rules locked by a personal build have no remove button',async({page})=>{
   await page.getByRole('tab',{name:'Настройки'}).click();
   await expect(page.locator('.guard-locked',{hasText:'amneziavpn'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Снять защиту amneziavpn'})).toHaveCount(0);
+  await page.locator('.guard-defaults summary').click(); // the standard rules are folded away
   await expect(page.getByRole('button',{name:'Снять защиту happ',exact:true})).toBeVisible();
 });
 test('removing a standard VPN rule asks first',async({page})=>{
   await page.goto('/');
   await page.getByRole('tab',{name:'Настройки'}).click();
+  await page.locator('.guard-defaults summary').click();
   await page.getByRole('button',{name:'Снять защиту *vpn*',exact:true}).click();
   await expect(page.getByTestId('cl-confirm')).toContainText('VPN');
   await page.keyboard.press('Escape');

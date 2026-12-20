@@ -41,7 +41,7 @@ internal static class SetupFlow
         var p = SetupPaths.Machine();
         if (!preview && Installer.IsInstalledCopy(Environment.ProcessPath!, p)) return false;
         Version? installed = Version.TryParse(Installer.InstalledVersion(p, new UninstallEntry()), out var v) ? v : null;
-        var offer = Installer.Decide(Current, installed);
+        var offer = Installer.Decide(Current, installed, installed is not null && Installer.IsNewerBuild(Environment.ProcessPath!, p));
         if (offer == Offer.OpenInstalled && !preview)
         {
             Start(p);
@@ -52,7 +52,9 @@ internal static class SetupFlow
         using var form = new SetupWindow(
             update ? $"Обновить Akuma до {VersionText(Current)}?" : "Установить Akuma на этот компьютер?",
             update
-                ? $"Сейчас установлена версия {VersionText(installed!)}. Настройки, история игр, печати и журналы откатов останутся."
+                ? (VersionText(installed!) == VersionText(Current)
+                    ? $"Это исправленная сборка {VersionText(Current)} — новее установленной. Настройки, история игр, печати и журналы откатов останутся."
+                    : $"Сейчас установлена версия {VersionText(installed!)}. Настройки, история игр, печати и журналы откатов останутся.")
                 : $"Akuma появится в «Пуске», а сама программа будет в папке {p.InstallDir}. Удалить её можно как любую программу: «Параметры» → «Приложения».",
             null,
             "Ярлык на рабочем столе", !update || File.Exists(Path.Combine(p.DesktopDir, "Akuma.lnk")),

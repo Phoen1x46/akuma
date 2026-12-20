@@ -11,7 +11,9 @@ namespace Akuma.Host;
 /// </summary>
 internal sealed class WebViewHost
 {
-    private static string UserDataFolder = Path.Combine(DataFolder.Root, "WebView2");
+    // while the old interface settings wait to be moved, the old profile is used: what the user changes meanwhile
+    // lands there and moves along later, instead of being overwritten by the move
+    private static string UserDataFolder = DataFolder.SettingsWaiting ? Path.Combine(DataFolder.Old, "WebView2") : Path.Combine(DataFolder.Root, "WebView2");
     // the 0.9.x place, used only if WebView2 cannot start in the admin-only folder
     private static readonly string FallbackFolder = Path.Combine(DataFolder.Old, "WebView2");
 

@@ -109,6 +109,15 @@ function GuardEditor() {
     } catch (e) { setNote(e instanceof Error ? e.message : 'Не удалось сохранить'); }
     finally { setBusy(false); }
   }
+  const locked = data?.locked ?? [];
+  // the user's own rules in sight, the standard ones (and those locked in this build) folded away below them
+  const list = (names: string[], withLocked: boolean) => (withLocked && locked.length) || names.length ? (
+    <ul className="guard-list">
+      {withLocked && locked.map(n => <li key={'locked:' + n} className="guard-locked" title="Закреплено в этой сборке — не снимается">{n}<span aria-hidden="true">🔒</span></li>)}
+      {names.map(n => <li key={n}>{n}<button type="button" aria-label={'Снять защиту ' + n} disabled={busy}
+        onClick={() => data!.defaults.includes(n) ? setAsk(n) : save(data!.names.filter(x => x !== n))}>×</button></li>)}
+    </ul>
+  ) : null;
   return <>
     <p className="setting-hint">Защита от завершения, отключения служб и удаления из автозагрузки. Удали правило крестиком, чтобы разрешить эти действия. Службы Windows и сетевые драйверы защищены отдельно.</p>
     {data && <>
@@ -117,7 +126,13 @@ function GuardEditor() {
         <button className="btn btn-crimson chamfer" disabled={busy || !text.trim()}>Добавить</button>
       </form>
       <small className="setting-hint">Звёздочки с двух сторон означают поиск по части имени. Правила действуют сразу, включая ритуал перед игрой.</small>
-      <ul className="guard-list">{(data.locked ?? []).map(n => <li key={'locked:' + n} className="guard-locked" title="Закреплено в этой сборке — не снимается">{n}<span aria-hidden="true">🔒</span></li>)}{data.names.filter(n => !(data.locked ?? []).includes(n)).map(n => <li key={n}>{n}<button type="button" aria-label={'Снять защиту ' + n} disabled={busy} onClick={() => data.defaults.includes(n) ? setAsk(n) : save(data.names.filter(x => x !== n))}>×</button></li>)}</ul>
+      <p className="setting-hint guard-help">Здесь правила защиты. По этому списку нельзя определить, какие программы установлены или запущены.</p>
+      {list(data.names.filter(n => !data.defaults.includes(n) && !locked.includes(n)), true)}
+      <details className="guard-defaults">
+        <summary>Предустановленные правила ({data.names.filter(n => data.defaults.includes(n) && !locked.includes(n)).length})</summary>
+        <p className="setting-hint">Стандартные шаблоны защищают VPN и сетевые туннели от случайного отключения. Например, v2ray — имя для сравнения, а не результат сканирования.</p>
+        {list(data.names.filter(n => data.defaults.includes(n) && !locked.includes(n)), false)}
+      </details>
       <button className="btn btn-ghost guard-reset" disabled={busy} onClick={() => save([...new Set([...data.names, ...data.defaults])])}>Вернуть стандартные правила</button>
     </>}
     {ask && data && (

@@ -4,9 +4,9 @@ import { useReducedMotion } from '../hooks/hooks';
 type V = [number, number, number];
 type Face = {points: V[]; color:string; glow:boolean};
 // Local geometry in millimetres, with the nose pointing down positive Z.
-const faces:Face[] = [];
 const ink='#100d15', black='#211720', steel='#51424c', iron='#372831', ruby='#992027', red='#ed4439', gold='#d79b60', ivory='#fff0cd';
-function build(side:number) {
+function build(side:number):Face[] {
+  const faces:Face[] = [];
   const add = (color:string, ...v:V[]) => faces.push({color,points:v.map(([x,y,z])=>[side*x,y,z]),glow:color==='#ffcf72'});
   const crest:V=[0,-88,14], temple:V=[78,-40,2], jaw:V=[60,57,15], chin:V=[0,109,32];
   // Ears, curled horns with longitudinal facets and brass collars.
@@ -61,8 +61,12 @@ function build(side:number) {
   add(ivory,[28,51,57],[37,48,54],[35,62,59],[27,76,64]);
   add(gold,[42,69,46],[56,57,41],[69,29,50],[61,63,43],[49,77,44]);
   add(ivory,[42,69,46],[56,57,41],[69,29,50],[55,66,47]);
+  return faces;
 }
-build(-1); build(1);
+// The halves are drawn face by face in turn (left, its mirror on the right, …), not one whole half after the other:
+// otherwise the right half's dark outline lies over the left half along the middle and draws a seam down the face.
+const left=build(-1), right=build(1);
+const faces:Face[]=left.flatMap((f,i)=>[f,right[i]]);
 
 function draw(ctx:CanvasRenderingContext2D, yaw:number, pitch:number) {
   const c=Math.cos(yaw),s=Math.sin(yaw),a=Math.cos(pitch),b=Math.sin(pitch);

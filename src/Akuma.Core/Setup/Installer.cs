@@ -25,8 +25,19 @@ public static class Installer
     /// <summary>Major.Minor.Build only: the exe says 0.8.0.0, the registry "0.8.0" (and Version rates 0.8.0 below 0.8.0.0).</summary>
     static Version Three(Version v) => new(v.Major, v.Minor, Math.Max(v.Build, 0));
 
-    public static Offer Decide(Version current, Version? installed) =>
-        installed is null ? Offer.Install : Three(installed) < Three(current) ? Offer.Update : Offer.OpenInstalled;
+    /// <param name="newerBuild">this exe was built later than the installed one: a fixed build released under the same
+    /// version number (otherwise those who installed the first one would never get the fix)</param>
+    public static Offer Decide(Version current, Version? installed, bool newerBuild = false) =>
+        installed is null ? Offer.Install
+        : Three(installed) < Three(current) || (Three(installed) == Three(current) && newerBuild) ? Offer.Update
+        : Offer.OpenInstalled;
+
+    /// <summary>Whether <paramref name="exe"/> is a later build than the installed copy (file times survive the zip and the copy).</summary>
+    public static bool IsNewerBuild(string exe, SetupPaths p)
+    {
+        try { return File.GetLastWriteTimeUtc(exe) - File.GetLastWriteTimeUtc(p.Exe) > TimeSpan.FromMinutes(1); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     public static bool IsInstalledCopy(string exe, SetupPaths p) =>
         string.Equals(Path.GetFullPath(exe), Path.GetFullPath(p.Exe), StringComparison.OrdinalIgnoreCase);

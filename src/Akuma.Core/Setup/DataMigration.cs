@@ -17,6 +17,9 @@ public static class DataMigration
 
     /// <summary>The interface settings have their own mark: 0.9.5 set <see cref="Mark"/> without moving them at all.</summary>
     public const string SettingsMark = ".settings-migrated";
+    /// <summary>In the returned list when the settings are still waiting: until then the old profile stays in use,
+    /// so nothing the user changes meanwhile is overwritten by the move that follows.</summary>
+    public const string SettingsLabel = "настройки интерфейса";
     // set while a settings copy failed: the next start replaces whatever empty profile WebView2 made in between
     const string SettingsPending = ".settings-pending";
 
@@ -37,7 +40,7 @@ public static class DataMigration
         if (!File.Exists(Path.Combine(newDir, SettingsMark)))
         {
             if (!usable || MoveSettings(oldDir, newDir)) File.WriteAllText(Path.Combine(newDir, SettingsMark), "");
-            else skipped.Add("настройки интерфейса");
+            else skipped.Add(SettingsLabel);
         }
         return skipped;
     }

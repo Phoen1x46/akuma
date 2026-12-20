@@ -111,3 +111,10 @@
 .setting-theme-label { margin-right: 10px; font-weight: 700; }
 .setting-theme button { padding: 7px 14px; border: 0; background: var(--surface); color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--line); }
 .setting-theme button.on { background: var(--crimson); color: var(--white); box-shadow: none; }
+
+/* from 0.9.4: the standard rules folded under the user's own */
+.guard-help { margin-top: 14px; }
+.guard-defaults { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.guard-defaults summary { cursor: pointer; color: var(--ink); font-weight: 800; }
+.guard-defaults summary:hover { color: var(--crimson); }
+.guard-defaults p { margin: 9px 0; }
