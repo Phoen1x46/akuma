@@ -11,11 +11,10 @@ namespace Akuma.Host;
 /// </summary>
 internal sealed class WebViewHost
 {
-    // while the old interface settings wait to be moved, the old profile is used: what the user changes meanwhile
-    // lands there and moves along later, instead of being overwritten by the move
-    private static string UserDataFolder = DataFolder.SettingsWaiting ? Path.Combine(DataFolder.Old, "WebView2") : Path.Combine(DataFolder.Root, "WebView2");
-    // the 0.9.x place, used only if WebView2 cannot start in the admin-only folder
-    private static readonly string FallbackFolder = Path.Combine(DataFolder.Old, "WebView2");
+    // An ordinary user folder on purpose, not the admin-only data folder: Akuma is elevated, but the Edge runtime (seen with 159)
+    // drops administrator rights from its browser process. That process could not open an admin-only profile and showed
+    // «Не удалось создать каталог данных» on every start. It holds only interface settings (theme, animations, last tab).
+    private static readonly string UserDataFolder = Path.Combine(DataFolder.Old, "WebView2");
 
     // only our own embedded files, no network, no eval; inline styles are set by the animation library
     private const string Csp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
@@ -66,13 +65,6 @@ internal sealed class WebViewHost
             // ?warm=1: the window is coming back from the tray, the startup splash is not played again
             view.CoreWebView2.Navigate(UiPaths.Origin + (_navigatedOnce ? "index.html?warm=1" : "index.html"));
             _navigatedOnce = true;
-        }
-        catch (Exception ex) when (UserDataFolder != FallbackFolder)
-        {
-            if (view is not null && _view != view) Discard(view);
-            ErrorLog.Write(ex);
-            (UserDataFolder, _env, _creating) = (FallbackFolder, null, false);
-            await CreateAsync();
         }
         catch
         {
