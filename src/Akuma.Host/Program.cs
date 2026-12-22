@@ -31,11 +31,13 @@ internal static class Program
         if (SetupFlow.OfferInstall()) return 0; // installed (or already installed) and started from Program Files
 #endif
 
+        // made before the mutex: a second start always finds it, and the signal waits until the first Akuma can answer
+        using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEvent);
         using var mutex = new Mutex(initiallyOwned: true, InstanceMutex, out var isFirst);
         if (!isFirst)
         {
             // another Akuma is running (maybe hidden in the tray): ask it to show itself and quit
-            try { EventWaitHandle.OpenExisting(ActivateEvent).Set(); } catch { /* it is closing */ }
+            activate.Set();
             return 0;
         }
 
@@ -46,7 +48,6 @@ internal static class Program
             return 1;
         }
 
-        using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEvent);
         Application.Run(new MainForm(activate, startHidden: args.Contains(Akuma.Core.Setup.Autostart.TrayArgument)));
         return 0;
     }

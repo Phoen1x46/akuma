@@ -11,7 +11,7 @@ internal sealed class MainForm : Form
     private readonly BridgeRouter _router = new();
     private readonly WebViewHost _web;
     private readonly TrayController _tray;
-    private readonly RegisteredWaitHandle _activateWait;
+    private RegisteredWaitHandle? _activateWait;
     private bool _exiting;
     private bool _startHidden;
     private bool _loaded;
@@ -45,8 +45,9 @@ internal sealed class MainForm : Form
         _tray = new TrayController(Icon, ShowFromTray, ExitApp);
         HostApi.Register(_router, this);
 
-        // a second launch signals this event: bring the existing window back
-        _activateWait = ThreadPool.RegisterWaitForSingleObject(activate,
+        // a second launch signals this event: bring the existing window back. Listening starts with the handle,
+        // so a launch during the start is answered as soon as the window can be shown, not lost
+        HandleCreated += (_, _) => _activateWait ??= ThreadPool.RegisterWaitForSingleObject(activate,
             (_, _) => { if (IsHandleCreated) BeginInvoke(ShowFromTray); }, null, -1, executeOnlyOnce: false);
 
         Shown += async (_, _) => await StartWebAsync();
@@ -224,7 +225,7 @@ internal sealed class MainForm : Form
     public void ExitApp()
     {
         _exiting = true;
-        _activateWait.Unregister(null);
+        _activateWait?.Unregister(null);
         _tray.Dispose();
         _web.Destroy();
         // a window that was never shown gets no FormClosed from Application.Exit: the recording must still be saved
