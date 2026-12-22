@@ -28,6 +28,9 @@ public static class DriverText
 
     public static string ClassTitle(string cls) => Classes.GetValueOrDefault(cls ?? "", "Другое");
 
+    /// <summary>ConfigManagerErrorCode 22 = disabled (usually on purpose), 45 = not plugged in now: nothing to fix.</summary>
+    public static bool IsOff(int code) => code is 22 or 45;
+
     public static string? Problem(int code) => code switch
     {
         0 => null,

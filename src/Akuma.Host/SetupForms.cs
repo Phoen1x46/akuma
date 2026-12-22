@@ -79,12 +79,13 @@ internal static class SetupFlow
         string? removeDir = null, dataLeft = null;
         using var form = new SetupWindow(
             "Удалить Akuma?",
-            $"Будут удалены программа (папка {p.InstallDir}), её ярлыки и строка в «Приложениях».",
+            $"Будут удалены программа (папка {p.InstallDir}), её ярлыки, автозапуск и строка в «Приложениях».",
             "Твики, автозагрузка, службы и профили NVIDIA, изменённые Akuma, останутся как есть. Чтобы вернуть их, сначала открой Akuma и нажми «Откатить».",
             $"Удалить также историю игр, печати, журналы откатов и настройки ({DataDir})", false,
             "Удалить", "Отмена",
             withData => preview ? null : RunningProblem() ?? Do(() =>
             {
+                Autostart.RemoveAll(p.Exe);
                 removeDir = Installer.Uninstall(p, new UninstallEntry());
                 if (withData)
                     foreach (var dir in DataDirs.Where(Directory.Exists))

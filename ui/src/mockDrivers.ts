@@ -16,7 +16,7 @@ let cancelled = false;
 
 const dev = (id: string, name: string, cls: string, classTitle: string, provider: string | null, version: string | null,
   date: string | null, age: string, extra: Partial<DeviceView> = {}): DeviceView =>
-  ({ id, name, class: cls, classTitle, provider, version, date, age, problem: null, important: true, protected: false, ...extra });
+  ({ id, name, class: cls, classTitle, provider, version, date, age, problem: null, off: false, important: true, protected: false, ...extra });
 
 const DEVICES: DeviceView[] = [
   dev('PCI\\VEN_10DE&DEV_2482', 'NVIDIA GeForce RTX 3070 Ti', 'DISPLAY', 'Видеокарты', 'NVIDIA', '32.0.16.2147', '2026-11-28T00:00:00', 'новый'),
@@ -24,7 +24,7 @@ const DEVICES: DeviceView[] = [
   dev('ROOT\\NET\\0001', 'AmneziaWG Tunnel', 'NET', 'Сеть', 'WireGuard LLC', '0.14.0.0', '2024-03-01T00:00:00', '2 года', { protected: true }),
   dev('HDAUDIO\\FUNC_01&VEN_10EC', 'Realtek High Definition Audio', 'MEDIA', 'Звук', 'Realtek Semiconductor Corp.', '6.0.9600.1', '2023-09-18T00:00:00', '3 года'),
   dev('ROOT\\MEDIA\\0002', 'Oculus Virtual Audio Device', 'MEDIA', 'Звук', 'Oculus VR, LLC', '1.0.6.0', '2019-04-10T00:00:00', '7 лет',
-    { problem: 'Устройство отключено' }),
+    { problem: 'Устройство отключено', off: true }),
   dev('USB\\VID_046D&PID_C547', 'Беспроводной приёмник', 'HIDCLASS', 'Устройства ввода', null, null, null, '',
     { problem: 'Драйвер не установлен' }),
   dev('ACPI\\PNP0A08', 'PCI Express Root Complex', 'SYSTEM', 'Системные устройства', 'Microsoft', '10.0.26100.1', '2006-06-21T00:00:00', '20 лет',

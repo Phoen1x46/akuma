@@ -118,3 +118,7 @@
 .guard-defaults summary { cursor: pointer; color: var(--ink); font-weight: 800; }
 .guard-defaults summary:hover { color: var(--crimson); }
 .guard-defaults p { margin: 9px 0; }
+
+.settings .setting-next { margin-top: 28px; }
+.about-update { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; position: relative; z-index: 1; }
+.about-update .btn { padding: 7px 14px; font-size: 12.5px; }

@@ -107,7 +107,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn-crimson { background: var(--crimson); color: var(--white); }
 .btn-crimson:hover { background: var(--ember); }
 .btn-ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.btn-ghost:hover { background: var(--ink); color: var(--white); }
+.btn-ghost.chamfer { /* the clip cuts the outline off at two corners: draw it there again */
+  background:
+    linear-gradient(to bottom right, transparent calc(50% - 1.5px), currentColor calc(50% - 1.5px), currentColor 50%, transparent calc(50% + 0.5px)) 0 0 / calc(var(--cut) + 2px) calc(var(--cut) + 2px) no-repeat,
+    linear-gradient(to top left, transparent calc(50% - 1.5px), currentColor calc(50% - 1.5px), currentColor 50%, transparent calc(50% + 0.5px)) 100% 100% / calc(var(--cut) + 2px) calc(var(--cut) + 2px) no-repeat;
+}
+.btn-ghost:hover, .btn-ghost.chamfer:hover { background: var(--ink); color: var(--white); }
 .btn-white { background: var(--white); color: var(--ink); }
 .btn-white:hover { background: var(--ink); color: var(--white); }
 .btn:disabled, .btn:disabled:hover { opacity: 0.45; cursor: not-allowed; transform: none; }

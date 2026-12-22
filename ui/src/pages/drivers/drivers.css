@@ -99,3 +99,6 @@
 @media (max-width: 900px) {
   .drv-top { grid-template-columns: 1fr; }
 }
+
+.drv-off summary { cursor: pointer; }
+.drv-off .setting-hint { margin: 6px 0 10px; }

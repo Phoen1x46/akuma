@@ -47,7 +47,7 @@ internal static class Program
         }
 
         using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEvent);
-        Application.Run(new MainForm(activate));
+        Application.Run(new MainForm(activate, startHidden: args.Contains(Akuma.Core.Setup.Autostart.TrayArgument)));
         return 0;
     }
 

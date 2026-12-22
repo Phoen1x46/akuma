@@ -24,8 +24,7 @@ internal static class HomeApi
     static HealthView? _last;
     static (int Version, DateTime Sessions) _lastKey;
 
-    /// <summary>ConfigManagerErrorCode 22 = disabled by the user, 45 = not plugged in now: nothing to fix.</summary>
-    static bool IsProblem(DeviceDriver d) => d.Problem is not (0 or 22 or 45);
+    static bool IsProblem(DeviceDriver d) => d.Problem != 0 && !DriverText.IsOff(d.Problem);
 
     /// <summary>A fact that cannot be read is null: no penalty and no seal from it.</summary>
     static T? Try<T>(Func<T?> read)

@@ -15,6 +15,12 @@ export interface MockOptions {
   notice?: string;
   win10?: boolean;
   graphics?: 'amd' | 'intel';
+  /** Akuma already starts with Windows / runs from a folder, not installed */
+  autostart?: boolean;
+  portable?: boolean;
+  /** GitHub has a newer Akuma / no answer */
+  newAkuma?: boolean;
+  updateFails?: boolean;
   missingRam?: boolean;
   restrictedDrivers?: boolean;
   limitReasons?: string[] | null;
@@ -70,6 +76,7 @@ const info: AppInfo = {
 const defaults = ['*vpn*', '*wireguard*', '*amneziawg*', '*zapret*', 'happ', 'happd', 'happservice', 'winws', 'tun2socks', 'xray', 'sing-box', 'v2ray', 'ck-client'];
 let guards = defaults;
 let fullscreen = false;
+let autostart: boolean | null = null;
 const opts = () => window.__AKUMA_MOCK__ ?? {};
 const idOf = (params: unknown) => (params as { id?: string } | null)?.id;
 
@@ -79,6 +86,11 @@ export function mockInvoke(method: string, params?: unknown): Promise<unknown> {
   calls[method] = (calls[method] ?? 0) + 1;
   switch (method) {
     case 'app.notice': return Promise.resolve(opts().notice ?? null);
+    case 'app.setAutostart': autostart = (params as { on: boolean }).on; return Promise.resolve({ on: autostart, available: true });
+    case 'app.autostart': return Promise.resolve({ on: autostart ?? !!opts().autostart, available: !opts().portable });
+    case 'app.checkUpdate': return opts().updateFails ? Promise.reject(new Error('Не удалось связаться с GitHub. Проверь интернет и попробуй позже.'))
+      : Promise.resolve({ latest: opts().newAkuma ? '0.9.7' : '0.9.6', newer: !!opts().newAkuma });
+    case 'app.openReleases': return Promise.resolve(true);
     case 'guards.list': return Promise.resolve({ names: guards, defaults, locked: opts().lockedGuards ?? [] });
     case 'guards.save': guards = (params as {names:string[]}).names; return Promise.resolve(guards);
     case 'window.fullscreen': return Promise.resolve(fullscreen);

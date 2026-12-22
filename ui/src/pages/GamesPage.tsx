@@ -6,6 +6,7 @@ import { PageHeader } from '../components/PageHeader';
 import { SessionCard, formatDuration } from '../components/SessionCard';
 import { useReducedMotion } from '../hooks/hooks';
 import { SessionView } from './SessionView';
+import { askedSession, sessionOpened } from './openSession';
 import './games.css';
 
 const ALL = '';
@@ -15,9 +16,10 @@ export function GamesPage() {
   const [historyError, setHistoryError] = useState(false);
   const [status, setStatus] = useState<GamesStatus | null>(null);
   const [game, setGame] = useState(ALL);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(askedSession);
   const [flipping, setFlipping] = useState<string | null>(null);
   const live = useLive();
+  useEffect(sessionOpened, []);
   const reduced = useReducedMotion();
 
   const reload = useCallback(() => {

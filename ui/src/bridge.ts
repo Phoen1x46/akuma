@@ -9,6 +9,10 @@ export interface AppInfo {
   ramGb: number;
 }
 
+/** available: only the installed copy may start with Windows */
+export interface AutostartView { on: boolean; available: boolean }
+export interface AkumaUpdate { latest: string | null; newer: boolean }
+
 export interface GpuSnapshot {
   name: string;
   loadPct: number | null;
@@ -234,6 +238,8 @@ export interface DeviceView {
   date: string | null;
   age: string;
   problem: string | null;
+  /** switched off or not plugged in: not a fault */
+  off: boolean;
   important: boolean;
   protected: boolean;
 }

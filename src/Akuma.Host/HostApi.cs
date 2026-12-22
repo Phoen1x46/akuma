@@ -69,6 +69,7 @@ internal static class HostApi
         DriversApi.Register(router, form);
         NvidiaApi.Register(router);
         HomeApi.Register(router);
+        AppApi.Register(router);
     }
 
     /// <summary>telemetry.tick every second, but only while the window is on screen: hidden Akuma reads nothing.</summary>

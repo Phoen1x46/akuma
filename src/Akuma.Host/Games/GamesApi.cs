@@ -50,7 +50,8 @@ internal static class GamesApi
         router.Register("widget.toggle", () => Task.FromResult(widget.Toggle()));
         widget.Changed += on => form.Post(BridgeRouter.Event("widget.changed", on));
         form.Tray.AddToggle("Мини-виджет", () => widget.On, () => widget.Toggle());
-        form.Shown += (_, _) => widget.Restore();
+        if (form.StartedHidden) form.HandleCreated += (_, _) => form.BeginInvoke(widget.Restore);
+        else form.Shown += (_, _) => widget.Restore();
     }
 
     private static GamesStatus Status(SessionRecorder recorder)

@@ -19,7 +19,7 @@ internal static class DriversApi
 
     public sealed record DeviceView(
         string Id, string Name, string Class, string ClassTitle, string? Provider, string? Version, DateTime? Date, string Age,
-        string? Problem, bool Important, bool Protected);
+        string? Problem, bool Off, bool Important, bool Protected);
     public sealed record GpuView(string Name, string? Version, string Vendor);
     public sealed record ListView(IReadOnlyList<DeviceView> Devices, GpuView? Gpu, bool Admin, bool DriversRestricted, bool BackgroundLimited);
     public sealed record UpdateView(
@@ -62,7 +62,8 @@ internal static class DriversApi
         CancellationTokenSource? downloading = null;
 
         DeviceView View(DeviceDriver d) => new(d.Id, d.Name, d.Class, DriverText.ClassTitle(d.Class), d.Provider, d.Version, d.Date,
-            DriverText.Age(d.Date, DateTime.Now), DriverText.Problem(d.Problem), DriverInventory.Important(d), DriverInventory.IsProtected(d));
+            DriverText.Age(d.Date, DateTime.Now), DriverText.Problem(d.Problem), DriverText.IsOff(d.Problem),
+            DriverInventory.Important(d), DriverInventory.IsProtected(d));
 
         router.Register("drivers.list", () => Changes.Read(() =>
         {

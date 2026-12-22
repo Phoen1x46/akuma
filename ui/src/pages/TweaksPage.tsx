@@ -108,6 +108,9 @@ export function TweaksPage({graphics}: {graphics?: {gpu:string; error:string|nul
   const shown = ordinary.filter(t => !category || t.category === category);
   const available = ordinary.filter(t => t.state !== 'unavailable');
   const on = available.filter(t => t.state === 'applied').length;
+  // where to start: low-risk game settings without a warning that are not on yet
+  const starters = graphics || category ? [] : ordinary.filter(t =>
+    t.category === 'games' && t.risk === 'low' && !t.warning && (t.state === 'notApplied' || t.state === 'partial') && (list.admin || !t.needsAdmin));
   const experts = graphics ? [] : list.tweaks.filter(t => t.expert);
 
   const card = (t: TweakView, i: number) => (
@@ -166,6 +169,19 @@ export function TweaksPage({graphics}: {graphics?: {gpu:string; error:string|nul
         </div>
         <span className="tw-count">Включено {on} из {available.length}</span>
       </div>}
+
+      {starters.length > 0 && (
+        <section className="tw-start card chamfer" data-testid="tweak-starters">
+          <div>
+            <h2 className="card-title">С чего начать</h2>
+            <p>Игровые настройки с низким риском: {starters.map(t => `«${t.title}»`).join(', ')}. Прочитай карточки ниже и сними галочку с того, что тебе не подходит.</p>
+          </div>
+          <button type="button" className="btn btn-crimson chamfer" disabled={busy || starters.every(t => picked.has(t.id))}
+            onClick={() => setPicked(p => new Set([...p, ...starters.map(t => t.id)]))}>
+            Отметить все ({starters.length})
+          </button>
+        </section>
+      )}
 
       <div className="tw-grid">{shown.map(card)}</div>
 

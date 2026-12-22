@@ -13,6 +13,8 @@ internal sealed class MainForm : Form
     private readonly TrayController _tray;
     private readonly RegisteredWaitHandle _activateWait;
     private bool _exiting;
+    private bool _startHidden;
+    private bool _loaded;
 
     /// <summary>Raised when the window becomes visible to the user or hides to the tray.</summary>
     public event Action<bool>? ShownToUserChanged;
@@ -20,8 +22,12 @@ internal sealed class MainForm : Form
     public BridgeRouter Router => _router;
     public TrayController Tray => _tray;
 
-    public MainForm(EventWaitHandle activate)
+    /// <summary>Started with Windows: only the tray icon and the game recorder, no window until the user asks for it.</summary>
+    public bool StartedHidden { get; }
+
+    public MainForm(EventWaitHandle activate, bool startHidden = false)
     {
+        StartedHidden = _startHidden = startHidden;
         Text = "Akuma";
         Icon = LoadIcon();
         FormBorderStyle = FormBorderStyle.None;
@@ -108,8 +114,20 @@ internal sealed class MainForm : Form
         MaximizedBounds = new Rectangle(wa.X - screen.Bounds.X, wa.Y - screen.Bounds.Y, wa.Width, wa.Height);
     }
 
+    protected override void SetVisibleCore(bool value)
+    {
+        if (_startHidden && value)
+        {
+            _startHidden = false; // Application.Run shows the form once: keep it hidden, but with a handle for BeginInvoke
+            if (!IsHandleCreated) CreateHandle();
+            value = false;
+        }
+        base.SetVisibleCore(value);
+    }
+
     protected override void OnLoad(EventArgs e)
     {
+        _loaded = true;
         base.OnLoad(e);
         // 1280×800 logical, but never larger than the monitor's working area (ultrawide at 175% is only ~775 px tall)
         // the minimum first: centring a size that the minimum then grows would push the window under the taskbar
@@ -209,6 +227,8 @@ internal sealed class MainForm : Form
         _activateWait.Unregister(null);
         _tray.Dispose();
         _web.Destroy();
+        // a window that was never shown gets no FormClosed from Application.Exit: the recording must still be saved
+        if (!_loaded) OnFormClosed(new FormClosedEventArgs(CloseReason.ApplicationExitCall));
         Application.Exit();
     }
 

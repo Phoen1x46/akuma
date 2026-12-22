@@ -388,3 +388,14 @@
 
 .sv-rule { display: grid; justify-items: start; gap: 6px; margin-top: 6px; overflow-wrap: anywhere; }
 .sv-rule .btn { font-size: 14px; min-height: 34px; padding: 5px 12px; }
+
+/* ---------- two matches side by side ---------- */
+.cmp-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.cmp-head .card-title { margin: 0; }
+.cmp-head select { padding: 8px 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
+.cmp-table { width: 100%; margin: 14px 0 10px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cmp-table th, .cmp-table td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
+.cmp-table thead th { color: var(--muted); font-size: 12px; font-weight: 600; }
+.cmp-table tbody th { font-weight: 600; }
+.cmp-good { color: #2F8F5B; font-weight: 700; }
+.cmp-bad { color: var(--crimson); font-weight: 700; }

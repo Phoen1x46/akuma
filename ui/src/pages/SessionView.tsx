@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { invoke, type ProcessItem, type RitualView, type SessionRecord } from '../bridge';
 import { RANK_WORD, RankSeal, formatDate, formatDuration } from '../components/SessionCard';
+import { SessionCompare } from './SessionCompare';
 import { SessionControls } from './SessionControls';
 import { SessionChart } from '../components/SessionChart';
 import { stamp } from '../components/Stamp';
@@ -142,6 +143,8 @@ export function SessionView({ id, flip, onBack, onDeleted }: { id: string; flip:
               </>
             )}
           </div>
+
+          <SessionCompare session={r} />
 
           <section className="card chamfer sv-chart-card">
             <h3 className="card-title">FPS по времени <small>красным — просадки</small></h3>

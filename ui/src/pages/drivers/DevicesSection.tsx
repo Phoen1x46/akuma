@@ -12,7 +12,7 @@ function Device({ d, index, onProperties }: { d: DeviceView; index: number; onPr
         <span className="cl-main">
           <span className="cl-name">{d.name}</span>
           <span className="cl-sub">
-            {d.problem ? <b className="drv-problem">{d.problem}</b>
+            {d.problem ? <b className={d.off ? undefined : 'drv-problem'}>{d.problem}</b>
               : [d.provider, d.version, day(d.date), d.age].filter(Boolean).join(' · ') || 'Без отдельного драйвера'}
           </span>
         </span>
@@ -33,7 +33,8 @@ function Device({ d, index, onProperties }: { d: DeviceView; index: number; onPr
 
 export function DevicesSection({ devices, onProperties }: { devices: DeviceView[]; onProperties: (id: string) => void }) {
   const [all, setAll] = useState(false);
-  const problems = devices.filter(d => d.problem);
+  const problems = devices.filter(d => d.problem && !d.off);
+  const off = devices.filter(d => d.off);
   const shown = devices.filter(d => !d.problem && (all || d.important));
   const groups = new Map<string, DeviceView[]>();
   for (const d of shown) groups.set(d.classTitle, [...(groups.get(d.classTitle) ?? []), d]);
@@ -46,6 +47,14 @@ export function DevicesSection({ devices, onProperties }: { devices: DeviceView[
           <h2 className="cl-group drv-problems-title" id="drv-problems-title">Проблемные устройства <span className="cl-count">{problems.length}</span></h2>
           <div className="cl-list">{problems.map((d, n) => <Device key={d.id} d={d} index={n} onProperties={onProperties} />)}</div>
         </section>
+      )}
+
+      {off.length > 0 && (
+        <details className="drv-section drv-off" data-testid="drv-off">
+          <summary className="cl-group">Отключены или не подключены <span className="cl-count">{off.length}</span></summary>
+          <p className="setting-hint">Это не ошибка: устройство выключили в Windows или оно сейчас не подключено.</p>
+          <div className="cl-list">{off.map((d, n) => <Device key={d.id} d={d} index={n} onProperties={onProperties} />)}</div>
+        </details>
       )}
 
       <section className="drv-section" aria-labelledby="drv-devices-title">

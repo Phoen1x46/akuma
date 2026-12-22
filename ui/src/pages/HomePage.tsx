@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { invoke, type HealthView } from '../bridge';
 import { OniSculpture } from '../components/OniSculpture';
-import { OniMask } from '../components/OniMask';
 import { stamp } from '../components/Stamp';
 import { formatNumber } from '../components/Stat';
 import { useAppInfo, useTelemetry } from '../hooks/hooks';
@@ -9,6 +8,7 @@ import { awakenings, useDemonMode } from '../secret/useSecret';
 import { TABS, type TabId } from '../tabs';
 import { fail } from './clean/common';
 import { HealthCard } from './home/HealthCard';
+import { LastMatch, RecordStatus } from './home/LastMatch';
 import { Seals } from './home/Seals';
 import type { PageProps } from './types';
 import './home.css';
@@ -50,28 +50,18 @@ export function HomePage({ go }: PageProps) {
       <section className="hero">
         <div className="hero-left" data-stagger>
           <div className="kicker">Демон-хранитель твоего ПК</div>
-          <h1 className="blur-title hero-title" data-text="AKUMA"><span>AKUMA</span></h1>
-          <div className="hero-line2">
-            <OniMask size={58} className="hero-mask" />
-            <span className="blur-title hero-sub" data-text="НА СТРАЖЕ"><span>НА СТРАЖЕ</span></span>
-          </div>
-          <p className="lead">
-            Следит за играми и находит, <em>из-за чего рывки</em>. Чистит фон, обновляет драйверы
-            и настраивает Windows и видеокарту. <em>Твики можно откатить</em>.
-          </p>
-          <div className="hero-actions">
-            <button className="btn btn-crimson chamfer" onClick={() => go('monitor')}>Открыть мониторинг</button>
-            <button className="btn btn-ghost" onClick={() => go('settings')}>Настройки</button>
-            {demon && (
-              <div className="awakened chamfer" data-testid="awakenings">
-                <span className="awakened-seal" aria-hidden="true">覚醒</span>
-                <span>
-                  <b>Демон пробуждён</b>
-                  <small>Пробуждений: {awakenings()}</small>
-                </span>
-              </div>
-            )}
-          </div>
+          <h1 className="blur-title hero-title" data-text="AKUMA НА СТРАЖЕ"><span>AKUMA НА СТРАЖЕ</span></h1>
+          <RecordStatus />
+          <LastMatch go={go} />
+          {demon && (
+            <div className="awakened chamfer" data-testid="awakenings">
+              <span className="awakened-seal" aria-hidden="true">覚醒</span>
+              <span>
+                <b>Демон пробуждён</b>
+                <small>Пробуждений: {awakenings()}</small>
+              </span>
+            </div>
+          )}
 
           <div className="card chamfer sys-card">
             <span className="sys-kanji" aria-hidden="true">機</span>
@@ -91,9 +81,6 @@ export function HomePage({ go }: PageProps) {
           <div className="chip chip-cpu"><b>{fmt(snap?.cpuLoadPct)}%</b><span>процессор</span></div>
           <div className="chip chip-gpu"><b>{snap?.gpu?.tempC != null ? `${fmt(snap.gpu.tempC)}°` : snap?.gpu?.loadPct != null ? `${fmt(snap.gpu.loadPct)}%` : '—'}</b><span>{snap?.gpu?.tempC != null ? 'видеокарта' : 'нагрузка GPU'}</span></div>
           <div className="chip chip-ram"><b>{fmt(snap && snap.ramTotalGb > 0 ? snap.ramUsedGb : null, 1)}</b><span>ГБ памяти занято</span></div>
-          <button className="panel-mini" onClick={() => go('monitor')} title="Мониторинг">
-            <OniMask size={34} />
-          </button>
         </div>
       </section>
 

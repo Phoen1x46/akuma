@@ -99,8 +99,7 @@ test('offline shows error but devices stay', async ({ page }) => {
 test('problem devices listed with text', async ({ page }) => {
   await openDrivers(page);
   const problems = page.getByTestId('drv-problems');
-  await expect(problems).toContainText('Oculus Virtual Audio Device');
-  await expect(problems).toContainText('Устройство отключено');
+  await expect(problems).not.toContainText('Oculus Virtual Audio Device');
   await expect(problems).toContainText('Драйвер не установлен');
   await expect(problems.getByRole('button', { name: 'Свойства устройства' }).first()).toBeVisible();
 });
@@ -136,4 +135,12 @@ test('reduced motion: the tab still works', async ({ page }) => {
   await openDrivers(page, { nvidiaNewer: true });
   await check(page);
   await expect(gpu(page)).toContainText('Есть 625.10');
+});
+
+test('a switched off device is not a problem', async ({ page }) => {
+  await openDrivers(page);
+  const off = page.getByTestId('drv-off');
+  await off.locator('summary').click();
+  await expect(off).toContainText('Oculus Virtual Audio Device');
+  await expect(off).toContainText('Это не ошибка');
 });

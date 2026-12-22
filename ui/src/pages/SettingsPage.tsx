@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { invoke } from '../bridge';
+import { invoke, type AutostartView } from '../bridge';
+import { checkAkuma, setUpdateCheck, updateCheckOn } from '../hooks/update';
 import { Confirm } from './clean/common';
 import { setTheme, useTheme, type Theme } from '../secret/useSecret';
 import { OniMask } from '../components/OniMask';
@@ -37,6 +38,22 @@ export function SettingsPage() {
   const [follow, setFollow] = useState(() => localStorage.getItem('akuma.follow') !== '0');
   const systemReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const theme = useTheme();
+  const [auto, setAuto] = useState<AutostartView | null>(null);
+  const [autoNote, setAutoNote] = useState('');
+  const [watch, setWatch] = useState(updateCheckOn);
+  const [version, setVersion] = useState<{ text: string; newer?: boolean }>({ text: '' });
+  useEffect(() => { invoke<AutostartView>('app.autostart').then(setAuto).catch(() => {}); }, []);
+
+  const saveAuto = (on: boolean) => invoke<AutostartView>('app.setAutostart', { on })
+    .then(v => { setAuto(v); setAutoNote(''); })
+    .catch(e => setAutoNote(e instanceof Error ? e.message : String(e)));
+  const ask = async () => {
+    setVersion({ text: 'Проверяю…' });
+    try {
+      const u = await checkAkuma();
+      setVersion(u.newer ? { text: `Вышла версия ${u.latest}.`, newer: true } : { text: 'У тебя последняя версия.' });
+    } catch (e) { setVersion({ text: e instanceof Error ? e.message : String(e) }); }
+  };
   const themes: [Theme, string][] = [['light', 'Светлая'], ['dark', 'Тёмная'], ['system', 'Как в Windows']];
 
   return (
@@ -65,6 +82,14 @@ export function SettingsPage() {
           />
           <Switch label="Маска следит за курсором" hint="Движение останавливается, когда курсор неподвижен." checked={follow && !reduced} disabled={reduced}
             onChange={value => { localStorage.setItem('akuma.follow', value ? '1' : '0'); setFollow(value); }} />
+          <h3 className="card-title setting-next">Запуск и обновления</h3>
+          <Switch label="Запускать вместе с Windows"
+            hint={autoNote || (auto?.available === false
+              ? 'Работает у установленной Akuma. Сейчас программа запущена без установки.'
+              : 'Akuma тихо ждёт игру в трее, окно не открывается. Без этого игра не запишется, если забыть открыть Akuma.')}
+            checked={!!auto?.on} disabled={!auto || (!auto.available && !auto.on)} onChange={saveAuto} />
+          <Switch label="Сообщать о новой версии" hint="Раз в день спрашивает у GitHub номер последней версии. Сама ничего не скачивает."
+            checked={watch} onChange={v => { setUpdateCheck(v); setWatch(v); }} />
         </section>
 
         <section className="card chamfer settings-guard" data-stagger>
@@ -78,6 +103,11 @@ export function SettingsPage() {
             <h3 className="card-title">О программе</h3>
             <div className="about-name">AKUMA</div>
             <div className="about-version" data-testid="app-version">Версия {info?.version ?? '…'}</div>
+            <div className="about-update">
+              <button type="button" className="btn btn-white chamfer" onClick={ask}>Проверить новую версию</button>
+              {version.newer && <button type="button" className="btn btn-white chamfer" onClick={() => void invoke('app.openReleases')}>Открыть страницу загрузки</button>}
+              <span role="status">{version.text}</span>
+            </div>
             <ul className="about-facts">
               <li>Настройки твиков можно откатить</li>
               <li>Драйверы — только с официальных сайтов</li>

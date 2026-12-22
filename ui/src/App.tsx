@@ -5,6 +5,7 @@ import { Stamps, stamp } from './components/Stamp';
 import { invoke } from './bridge';
 import { TitleBar } from './components/TitleBar';
 import { useAppInfo, useReducedMotion } from './hooks/hooks';
+import { dailyCheck } from './hooks/update';
 import { GamesPage } from './pages/GamesPage';
 import { HomePage } from './pages/HomePage';
 import { MonitorPage } from './pages/MonitorPage';
@@ -49,6 +50,12 @@ export function App() {
   // once per start: e.g. old data that could not be moved yet — the user should hear it, not find it in a log
   useEffect(() => {
     invoke<string | null>('app.notice').then(n => { if (n) stamp({ kanji: '告', title: 'Важно', text: n }, 15000); }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    dailyCheck().then(latest => {
+      if (latest) stamp({ kanji: '新', title: `Вышла Akuma ${latest}`, text: 'Скачать можно в «Настройки» → «Проверить новую версию».' }, 12000);
+    }).catch(() => {}); // no internet: tomorrow is fine
   }, []);
 
   const go = (id: TabId) => {
