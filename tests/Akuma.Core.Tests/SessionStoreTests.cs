@@ -49,6 +49,20 @@ public sealed class SessionStoreTests : IDisposable
     }
 
     [Fact]
+    public void A_real_length_match_is_listed_not_only_readable()
+    {
+        // files over 16 KB used to vanish from the list (they were read in parts), although Get could open them
+        var rnd = new Random(1);
+        var frames = Enumerable.Range(0, 70_000).Select(_ => new Frame(8 + rnd.NextDouble() * 4, 3, 6, true)).ToList();
+        var sensors = Enumerable.Range(0, 700).Select(t => new SensorSample(t, 30 * rnd.NextDouble(), 99 * rnd.NextDouble(), 60 + rnd.NextDouble(), [], 5, 8, null, null)).ToList();
+        var r = SessionAnalyzer.Analyze("Dota 2", "dota2.exe", Day, frames, sensors, "RTX");
+        _store.Save(r);
+        Assert.True(new FileInfo(Path.Combine(_dir, r.Id + ".json")).Length > 20_000);
+        Assert.Equal(r.Id, Assert.Single(_store.List()).Id);
+        Assert.Single(_store.Games());
+    }
+
+    [Fact]
     public void Games_are_distinct_latest_first()
     {
         _store.Save(Session(Day));

@@ -49,8 +49,8 @@ public sealed partial class SessionStore(string folder)
     {
         try
         {
-            using var stream = File.OpenRead(file);
-            var r = JsonSerializer.Deserialize<Brief>(stream, Json);
+            // the whole file at once: from a stream it comes in 16 KB parts, and Utf8JsonReader.Skip refuses to work on a part
+            var r = JsonSerializer.Deserialize<Brief>(File.ReadAllBytes(file), Json);
             return r is { Id: not null, Game: not null, Summary.Rank: not null, Fps: true } &&
                 r.Id == Path.GetFileNameWithoutExtension(file) && IdPattern().IsMatch(r.Id)
                 ? r with { Game = GameDetector.DisplayName(r.Game, r.Exe) } : null;
