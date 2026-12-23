@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { HealthView } from '../../bridge';
 import type { TabId } from '../../tabs';
 import { useReducedMotion } from '../../hooks/hooks';
+import { askSection } from '../clean/CleanPage';
 import { useCountUp } from '../clean/common';
 
 const R = 70;
@@ -35,7 +36,10 @@ export function HealthCard({ health, error, checking, onCheck, go }: {
         <div className="kicker">Здоровье ПК</div>
         <h2 className="health-verdict">{health ? health.verdict : error ? 'Не удалось осмотреть ПК' : 'Демон осматривает ПК…'}</h2>
         {!health && error && <p className="health-clean" data-testid="health-error">{error}</p>}
-        {health && health.issues.length === 0 && (
+        {health && health.unread.length > 0 && (
+          <p className="health-clean" data-testid="health-unread">Не удалось проверить {health.unread.join(', ')}: Windows не ответила. Оценка — без этого.</p>
+        )}
+        {health && health.issues.length === 0 && health.unread.length === 0 && (
           <p className="health-clean">Мешать нечему: драйверы, диск, автозагрузка, твики и последние игры в порядке.</p>
         )}
         {health && health.issues.length > 0 && (
@@ -47,7 +51,7 @@ export function HealthCard({ health, error, checking, onCheck, go }: {
                   <b>{i.title}</b>
                   <small>{i.text}</small>
                 </span>
-                <button type="button" className="btn btn-crimson chamfer" onClick={() => go(i.tab as TabId)}>{i.penalty > 0 ? 'Исправить' : 'Посмотреть'}</button>
+                <button type="button" className="btn btn-crimson chamfer" onClick={() => { if (i.tab === 'clean') askSection(i.key === 'startup' ? 'startup' : 'junk'); go(i.tab as TabId); }}>{i.penalty > 0 ? 'Исправить' : 'Посмотреть'}</button>
               </li>
             ))}
           </ul>
@@ -56,7 +60,7 @@ export function HealthCard({ health, error, checking, onCheck, go }: {
           <button type="button" className="btn btn-ghost chamfer" disabled={checking} onClick={onCheck}>{checking ? 'Проверяю…' : 'Проверить снова'}</button>
           {health && (
             <small>Проверено в {new Date(health.checkedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}.
-              «Исправить» открывает раздел — там всё меняется с откатом.</small>
+              «Исправить» только открывает нужный раздел — сама Akuma ничего не меняет.</small>
           )}
         </div>
       </div>

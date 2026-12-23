@@ -30,7 +30,7 @@ public sealed partial class SessionStore(string folder)
 
     // Skip charts, dips and sensor arrays while listing a large collection.
     private sealed record Brief(string Id, string Game, string Exe, DateTimeOffset Start, string Source, Stats Summary,
-        [property: JsonConverter(typeof(ArrayMarker))] bool Fps);
+        [property: JsonConverter(typeof(ArrayMarker))] bool Fps, string? ExePath = null);
     private sealed class ArrayMarker : JsonConverter<bool>
     {
         public override bool Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
@@ -73,8 +73,8 @@ public sealed partial class SessionStore(string folder)
             .ToList();
     }
 
-    /// <summary>The games played with Akuma (game, exe), each exe once, the last played first.</summary>
-    public IReadOnlyList<(string Game, string Exe)> Games()
+    /// <summary>The games played with Akuma (game, exe, where the exe lies), each exe once, the last played first.</summary>
+    public IReadOnlyList<(string Game, string Exe, string? Path)> Games()
     {
         if (!Directory.Exists(folder)) return [];
         return Directory.EnumerateFiles(folder, "*.json")
@@ -83,7 +83,7 @@ public sealed partial class SessionStore(string folder)
             .Where(r => !string.IsNullOrWhiteSpace(r.Exe))
             .OrderByDescending(r => r.Start)
             .DistinctBy(r => r.Exe.ToLowerInvariant())
-            .Select(r => (r.Game, r.Exe))
+            .Select(r => (r.Game, r.Exe, r.ExePath))
             .ToList();
     }
 

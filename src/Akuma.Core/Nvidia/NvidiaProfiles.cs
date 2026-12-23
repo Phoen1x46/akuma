@@ -16,8 +16,9 @@ public sealed record NvFullRow(
 /// </summary>
 public sealed class NvidiaProfiles
 {
-    /// <summary>Value/Predefined: what the profile had before Akuma (null = not set there). Written: what Akuma left, null = unknown.</summary>
-    sealed record Entry(string Profile, uint Id, uint? Value, bool Predefined, string? Backup, uint? Written = null);
+    /// <summary>Value/Predefined: what the profile had before Akuma (null = not set there). Written: what Akuma left, null = unknown;
+    /// Cleared: Akuma left no own value there («По умолчанию»).</summary>
+    sealed record Entry(string Profile, uint Id, uint? Value, bool Predefined, string? Backup, uint? Written = null, bool Cleared = false);
 
     readonly IDrs _drs;
     readonly string _journalPath, _backupDir;
@@ -54,7 +55,7 @@ public sealed class NvidiaProfiles
 
     /// <summary>«Откатить» only while the setting still holds what Akuma left: a newer change made elsewhere is not overwritten.</summary>
     bool Revertable(string profile, uint id) =>
-        Journaled(profile, id) is { } e && (e.Written is not { } w || Own(profile, id)?.Value == w);
+        Journaled(profile, id) is { } e && (e.Cleared ? Own(profile, id) is null : e.Written is not { } w || Own(profile, id)?.Value == w);
 
     static string SourceOf(DrsSetting? s) => s?.Location switch
     {
@@ -149,7 +150,7 @@ public sealed class NvidiaProfiles
             var e = Journaled(profile, id);
             _journal.Remove(e!);
             var prior = before[id];
-            _journal.Add(e is null ? new(profile, id, prior?.Value, prior?.Predefined ?? false, LastBackup, value) : e with { Written = value });
+            _journal.Add(e is null ? new(profile, id, prior?.Value, prior?.Predefined ?? false, LastBackup, value) : e with { Written = value, Cleared = false });
         }
         SaveJournal(); // the old value is kept before anything changes
         var done = new List<uint>();
@@ -230,18 +231,24 @@ public sealed class NvidiaProfiles
                 if (Journaled(profile, id) is not { } e) continue;
                 var after = Own(profile, id);
                 _journal.Remove(e);
-                if (PriorOf(e) != after) _journal.Add(e with { Written = after?.Value }); // nothing to go back to when it already is the old value
+                if (PriorOf(e) != after) _journal.Add(e with { Written = after?.Value, Cleared = after is null }); // nothing to go back to when it already is the old value
             }
             SaveJournal();
         }
     }
 
+    /// <summary>
+    /// The profile the driver uses for this game. By its full path when known: 171 exe names (nfs.exe, hl2.exe) belong to several
+    /// games in the driver's list, and hundreds more (wow.exe) are found only together with their folder.
+    /// </summary>
+    public string? ProfileOf(string exe, string? path) => _drs.FindByExe(string.IsNullOrEmpty(path) ? exe : path.Replace('\\', '/'));
+
     /// <summary>The profile of this game; one named after the game is made when the driver has none.</summary>
-    public string CreateGameProfile(string game, string exe)
+    public string CreateGameProfile(string game, string exe, string? path = null)
     {
         lock (_gate)
         {
-            if (_drs.FindByExe(exe) is { } existing) return existing;
+            if (ProfileOf(exe, path) is { } existing) return existing;
             string name = game;
             for (int n = 1; _drs.Find(name) is not null; n++) name = n == 1 ? $"{game} (Akuma)" : $"{game} (Akuma {n})";
             Backup();
@@ -262,11 +269,14 @@ public sealed class NvidiaProfiles
             var target = LastBackup is { } b && File.Exists(b) ? b : throw new InvalidOperationException("Резервной копии ещё нет");
             string undo = NewBackupPath();
             _drs.SaveToFile(undo);
+            File.WriteAllText(JournalOf(undo), JsonSerializer.Serialize(_journal));
             _drs.LoadFromFile(target);
             _drs.Save();
-            _backedUp = true;
+            _backedUp = false; // the next change starts from the state restored here, so it needs a backup of its own
             LastBackup = undo;
-            _journal.RemoveAll(e => e.Backup == target); // what was changed after this backup is gone
+            // the way back of every setting returns together with the settings; backups made before 0.9.6 have no journal
+            if (ReadEntries(JournalOf(target)) is { } then) { _journal.Clear(); _journal.AddRange(then); }
+            else _journal.RemoveAll(e => e.Backup == target);
             SaveJournal();
             return undo;
         }
@@ -286,8 +296,18 @@ public sealed class NvidiaProfiles
         if (_backedUp) return null;
         string path = NewBackupPath();
         _drs.SaveToFile(path);
+        File.WriteAllText(JournalOf(path), JsonSerializer.Serialize(_journal));
         _backedUp = true;
         return LastBackup = path;
+    }
+
+    /// <summary>The journal as it was when this backup was made, kept next to it.</summary>
+    static string JournalOf(string backup) => Path.ChangeExtension(backup, ".journal.json");
+
+    static List<Entry>? ReadEntries(string path)
+    {
+        try { return File.Exists(path) ? JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path)) : null; }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return null; }
     }
 
     (List<Entry>, bool Broken) LoadJournal()
@@ -297,15 +317,9 @@ public sealed class NvidiaProfiles
         catch (JsonException)
         {
             File.Move(_journalPath, _journalPath + ".broken", true); // kept for a person to look at, never overwritten by an empty journal
-            return ([], true);
+            return ReadEntries(_journalPath + SafeFile.PreviousSuffix) is { } previous ? (previous, false) : ([], true);
         }
     }
 
-    void SaveJournal()
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(_journalPath)!);
-        string tmp = _journalPath + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_journal));
-        File.Move(tmp, _journalPath, true);
-    }
+    void SaveJournal() => SafeFile.Write(_journalPath, JsonSerializer.Serialize(_journal), keepPrevious: true);
 }

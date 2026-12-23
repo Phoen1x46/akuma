@@ -31,6 +31,8 @@ internal sealed class SessionRecorder(SessionStore store)
     public event Action<LiveStatus>? Live;
     /// <summary>Game name and the saved session id (null: too short or not recorded).</summary>
     public event Action<string, string?>? Ended;
+    /// <summary>Something the user should know although the window may be hidden: a title and a text.</summary>
+    public event Action<string, string>? Trouble;
 
     public void Start() => _loop = Task.Run(LoopAsync);
 
@@ -52,7 +54,9 @@ internal sealed class SessionRecorder(SessionStore store)
             HostApi.Try<IGpuSource>(() => new PdhGpuSource(gpuName ?? ""))));
         var top = new TopProcessSampler();
         var flow = new RecorderFlow(_runner, t => Sample(telemetry.Value, top, t), store, () => DateTimeOffset.Now, gpuName,
-            inFront: () => WindowsProbe.ForegroundPid() == _gamePid);
+            inFront: () => WindowsProbe.ForegroundPid() == _gamePid, elapsed: () => Stopwatch.GetElapsedTime(0));
+        _runner.Blocked += () => Trouble?.Invoke("Игра не записывается", "Windows или антивирус не дали запустить PresentMon — программу, которой Akuma считает кадры.");
+        long savedAgainAt = 0;
         flow.Live += s =>
         {
             Current = s;
@@ -70,16 +74,22 @@ internal sealed class SessionRecorder(SessionStore store)
             {
                 try
                 {
+                    if (flow.Unsaved > 0 && Stopwatch.GetElapsedTime(savedAgainAt) > TimeSpan.FromSeconds(30))
+                    {
+                        savedAgainAt = Stopwatch.GetTimestamp();
+                        foreach (var late in flow.SaveAgain()) Ended?.Invoke(late.Game, late.Id);
+                    }
                     var w = probe.Foreground();
                     if (detector.Update(w, DateTimeOffset.Now) is not int pid || w is null) continue;
                     if (_finished.TryGetValue(pid, out var started) && started == StartTime(pid)) continue;
                     _finished.Remove(pid);
 
-                    var name = WindowsProbe.Name(w.Exe, w.Path);
+                    var name = WindowsProbe.Name(w.Exe, w.Path, w.Title);
+                    int unsaved = flow.Unsaved;
                     _gamePid = pid;
                     Started?.Invoke(name);
                     SessionRecord? record = null;
-                    try { record = await flow.RecordAsync(pid, name, w.Exe, _stop.Token); }
+                    try { record = await flow.RecordAsync(pid, name, w.Exe, _stop.Token, w.Path); }
                     finally
                     {
                         Current = null;
@@ -89,6 +99,11 @@ internal sealed class SessionRecorder(SessionStore store)
                         record = null;
                         // a long session held hundreds of MB of frames: give them back before idling in the tray
                         GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+                    }
+                    if (flow.Unsaved > unsaved)
+                    {
+                        savedAgainAt = Stopwatch.GetTimestamp();
+                        Trouble?.Invoke("Матч пока не сохранён", "Нет места на диске или папка занята. Освободи место и не закрывай Akuma — она сохранит матч сама.");
                     }
                     detector = new GameDetector();
                     // the capture stopped but the game lives on: do not loop on it — unless its window only vanished for a while
@@ -108,6 +123,7 @@ internal sealed class SessionRecorder(SessionStore store)
             }
         }
         catch (OperationCanceledException) { }
+        finally { flow.SaveAgain(); } // the last chance before Akuma closes
     }
 
     private SensorSample Sample(TelemetryService telemetry, TopProcessSampler top, double t)

@@ -17,6 +17,8 @@ internal static class Program
         AppDomain.CurrentDomain.UnhandledException += (_, e) => ErrorLog.Write(e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => { ErrorLog.Write(e.Exception); e.SetObserved(); };
         ApplicationConfiguration.Initialize();
+        // %ProgramData% is found through %SystemDrive%, which an ordinary program can change for the user
+        Environment.SetEnvironmentVariable("SystemDrive", Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\'));
         WebViewLoader.Prepare();
         if (args.Contains("--uninstall")) return SetupFlow.Uninstall();
 #if DEBUG
@@ -36,9 +38,9 @@ internal static class Program
         using var mutex = new Mutex(initiallyOwned: true, InstanceMutex, out var isFirst);
         if (!isFirst)
         {
-            // another Akuma is running (maybe hidden in the tray): ask it to show itself and quit
-            activate.Set();
-            return 0;
+            // the task at sign-in found Akuma already open: nothing to do, and no reason to bring its window up
+            if (args.Contains(Akuma.Core.Setup.Autostart.TrayArgument)) return 0;
+            if (!TakeOver(activate, mutex)) return 0;
         }
 
 
@@ -51,6 +53,27 @@ internal static class Program
         Application.Run(new MainForm(activate, startHidden: args.Contains(Akuma.Core.Setup.Autostart.TrayArgument)));
         return 0;
     }
+
+    /// <summary>
+    /// Another Akuma is running (maybe hidden in the tray): asks it to show itself. True when nobody answered and it has ended —
+    /// it was saving a match on its way out — so this copy starts instead of quietly doing nothing.
+    /// </summary>
+    private static bool TakeOver(EventWaitHandle activate, Mutex mutex)
+    {
+        AllowSetForegroundWindow(-1); // this start has the user's click; the running copy needs it to come to the front
+        for (int i = 0; i < 20; i++)
+        {
+            activate.Set();
+            Thread.Sleep(1000);
+            if (!activate.WaitOne(0)) return false; // heard
+            try { if (mutex.WaitOne(0)) return true; }
+            catch (AbandonedMutexException) { return true; }
+        }
+        activate.Set();
+        return false;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
 
     /// <summary>Russian explanation plus a link to Microsoft's official WebView2 page.</summary>
     internal static void OfferWebView2(string problem)

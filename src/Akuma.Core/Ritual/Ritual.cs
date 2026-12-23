@@ -93,14 +93,20 @@ public sealed class Ritual
         // a hand-edited ritual.json is checked again: a protected program is never closed
         foreach (var p in State.Programs.Where(p => !IsProtected(p) && running.Any(r => Same(r.Name, p.Name))))
         {
-            if (!SessionAnalyzer.IsWindowsPart(p.Name) && !ProcessGroups.IsShared(p.Name)
-                && !running.Any(r => Same(r.Name, p.Name) && !Same(r.Path, p.Path))
-                && _sys.Close(p.Name, p.Path))
+            if (SessionAnalyzer.IsWindowsPart(p.Name) || ProcessGroups.IsShared(p.Name)
+                || running.Any(r => Same(r.Name, p.Name) && !Same(r.Path, p.Path)))
             {
-                closed.Add(p.Name);
-                Save(State with { Active = State.Active! with { Closed = [.. State.Active!.Closed, p] } });
+                notClosed.Add(p.Name);
+                continue;
             }
-            else notClosed.Add(p.Name);
+            // written down before it is closed: a crash in between, or a program that ends only half of its processes,
+            // still leaves something to start again
+            var before = State.Active!.Closed;
+            Save(State with { Active = State.Active with { Closed = [.. before, p] } });
+            if (_sys.Close(p.Name, p.Path)) { closed.Add(p.Name); continue; }
+            notClosed.Add(p.Name);
+            int Count(IEnumerable<RitualProgram> list) => list.Count(r => Same(r.Path, p.Path));
+            if (Count(_sys.Running()) >= Count(running)) Save(State with { Active = State.Active with { Closed = before } }); // nothing was closed
         }
         return new(State, closed, notClosed);
     }
@@ -133,10 +139,7 @@ public sealed class Ritual
     private RitualState Save(RitualState s)
     {
         if (_locked) throw new InvalidOperationException("Файл ритуала занят другой программой — перезапусти Akuma");
-        Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        var tmp = _path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(s, BridgeRouter.Json));
-        File.Move(tmp, _path, overwrite: true);
+        SafeFile.Write(_path, JsonSerializer.Serialize(s, BridgeRouter.Json));
         return State = s;
     }
 }

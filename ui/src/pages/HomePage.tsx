@@ -94,12 +94,13 @@ export function HomePage({ go }: PageProps) {
         <div className="arsenal-cards">
           {MODULES.map((m, i) => {
             const tab = TABS.find(t => t.id === m.id)!;
+            const other = m.id === 'nvidia' && !!info?.gpu && !/NVIDIA|GeForce|Quadro/i.test(info.gpu); // the tab is «Графика» then
             return (
               <button key={m.id} className={`module chamfer ${i === 2 ? 'module-featured' : 'card-crimson'}`} onClick={() => go(m.id)} data-stagger>
                 <span className="module-kanji" aria-hidden="true">{tab.kanji}</span>
                 <span className="module-num">0{i + 1}</span>
-                <span className="module-name">{tab.label}</span>
-                <span className="module-text">{m.text}</span>
+                <span className="module-name">{other ? 'Графика' : tab.label}</span>
+                <span className="module-text">{other ? 'Настройки Windows для игр на этой видеокарте' : m.text}</span>
                 <span className="module-open">Открыть</span>
               </button>
             );

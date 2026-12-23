@@ -21,6 +21,30 @@ public class TelemetryServiceTests
         }
     }
 
+    [Fact]
+    public void Disk_activity_is_that_of_the_busiest_disk() =>
+        Assert.Equal(92.7, SystemSource.Busiest([("0 D:", 7.3), ("1 C:", 93.4), ("_Total", 50.4)])!.Value, 1);
+
+    [Fact]
+    public void No_disk_counter_is_no_data() => Assert.Null(SystemSource.Busiest([]));
+
+    [Fact]
+    public void One_gpu_with_two_busy_3d_engines_keeps_its_name()
+    {
+        const string a = "luid_0x0_0x1_phys_0";
+        var s = PdhGpuSource.Summarize("Radeon", [("pid_1_" + a + "_eng_0_engtype_3D", 40), ("pid_1_" + a + "_eng_1_engtype_3D", 5)], [(a, 1L << 30)]);
+        Assert.Equal("Radeon", s!.Name);
+    }
+
+    [Theory]
+    [InlineData("Player", "PC", "Parent", "PC", "Player")]   // an administrator's password typed at the UAC prompt
+    [InlineData("Player", "PC", "player", "pc", null)]
+    [InlineData("Player", "", "Player", "PC", null)]
+    [InlineData(null, null, "Player", "PC", null)]           // Windows did not say
+    [InlineData("Admin", "WORK", "Admin", "PC", "Admin")]    // same name, another account
+    public void Other_signed_in_user(string? user, string? domain, string own, string ownDomain, string? expected) =>
+        Assert.Equal(expected, Akuma.Core.SystemInfo.SessionUser.Differs(user, domain, own, ownDomain));
+
     [Theory]
     [InlineData(111.4, 100.0)]
     [InlineData(63.2, 63.2)]

@@ -1,89 +1,49 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { invoke, on, type DriversCheck, type DriversInstall, type DriversList, type DriversProgress, type NvidiaInstall, type RestorePoint } from '../../bridge';
+import { invoke, type DriversList } from '../../bridge';
 import { PageHeader } from '../../components/PageHeader';
-import { stamp } from '../../components/Stamp';
+import { useDialog } from '../../hooks/useDialog';
 import { fail } from '../clean/common';
 import { DevicesSection } from './DevicesSection';
 import { GpuCard } from './GpuCard';
 import { ProgressBar } from './ProgressBar';
+import { ask, install, runCheck, syncDrivers, useDrivers, type Pending } from './store';
 import { UpdatesSection } from './UpdatesSection';
 import './drivers.css';
 
-/** What waits for «Установить»: the NVIDIA installer or the picked Windows Update drivers; point is set when Windows refused a restore point. */
-type Ask = { kind: 'nvidia' } | { kind: 'wu'; ids: string[] };
-type Pending = Ask & { point?: RestorePoint };
-
-
 export function DriversPage() {
+  const { check, checking, busy, progress, pending, reboot, launched, installs } = useDrivers();
   const [list, setList] = useState<DriversList | null>(null);
-  const [check, setCheck] = useState<DriversCheck | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<DriversProgress | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [reboot, setReboot] = useState(false);
-  const [launched, setLaunched] = useState(false);
+  const [error, setError] = useState(false);
 
-  const load = () => invoke<DriversList>('drivers.list').then(setList).catch(fail);
-  useEffect(() => { void load(); }, []);
-  useEffect(() => on<DriversProgress>('drivers.progress', setProgress), []);
-
-  const runCheck = async () => {
-    setChecking(true);
-    try { setCheck(await invoke<DriversCheck>('drivers.check')); }
-    catch (e) { fail(e); }
-    finally { setChecking(false); }
-  };
-
-  const pointStamp = (p: RestorePoint) => {
-    if (p === 'created') stamp({ kanji: '守', title: 'Точка восстановления создана' });
-    if (p === 'recent') stamp({ kanji: '守', title: 'Точка восстановления уже есть за сегодня' });
-  };
-
-  const install = async (ask: Ask, skipRestorePoint = false) => {
-    setPending(null);
-    setBusy(true);
-    setProgress(null);
-    try {
-      if (ask.kind === 'nvidia') {
-        const r = await invoke<NvidiaInstall>('drivers.nvidiaInstall', { skipRestorePoint });
-        if (!r.started) { setPending({ ...ask, point: r.restorePoint }); return; }
-        pointStamp(r.restorePoint);
-        setLaunched(true);
-        stamp({ kanji: '魂', title: 'Установщик NVIDIA запущен', text: 'Дальше — шаги установщика NVIDIA в его окне' }, 7000);
-      } else {
-        const r = await invoke<DriversInstall>('drivers.install', { ids: ask.ids, skipRestorePoint });
-        if (r.restorePoint === 'disabled' || r.restorePoint === 'failed') { setPending({ ...ask, point: r.restorePoint }); return; }
-        pointStamp(r.restorePoint);
-        if (r.installed > 0) stamp({ kanji: '印', title: `Установлено драйверов: ${r.installed}` });
-        if (r.failed > 0) fail(new Error(`Не установилось: ${r.failed}. Подробности — в журнале Windows Update`));
-        if (r.reboot) setReboot(true);
-        if (r.failed === 0) setCheck(c => c && { ...c, windowsUpdate: c.windowsUpdate?.filter(u => !ask.ids.includes(u.id)) ?? null });
-        else void runCheck();
-        void load();
-      }
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(false);
-      setProgress(null);
-    }
-  };
+  useEffect(() => {
+    setError(false);
+    invoke<DriversList>('drivers.list').then(setList).catch(e => { fail(e); setError(true); });
+  }, [installs]);
+  useEffect(syncDrivers, []);
 
   const properties = (id: string) => invoke('drivers.properties', { id }).catch(fail);
 
-  if (!list) return <div className="drivers" />;
   const nvidia = check?.nvidia ?? null;
+  const withNvidia = !list || list.gpu?.vendor === 'nvidia';
+  const header = (
+    <PageHeader title="Драйверы" kanji="魂" kicker="Душа железа">
+      <p className="lead">
+        Версии драйверов всех устройств и свежие — <em>только из официальных источников</em>: Windows Update{withNvidia ? ' и сайт NVIDIA' : ''}.
+        Akuma ничего не ставит сама — только по твоей кнопке и после точки восстановления.
+      </p>
+    </PageHeader>
+  );
+  if (!list) return (
+    <div className="drivers">
+      {header}
+      <p className="cl-loading">{error ? 'Не удалось прочитать список устройств. Открой вкладку ещё раз.' : 'Читаю список устройств…'}</p>
+    </div>
+  );
 
   return (
     <div className="drivers">
-      <PageHeader title="Драйверы" kanji="魂" kicker="Душа железа">
-        <p className="lead">
-          Версии драйверов всех устройств и свежие — <em>только из официальных источников</em>: Windows Update и сайт NVIDIA.
-          Akuma ничего не ставит сама — только по твоей кнопке и после точки восстановления.
-        </p>
-      </PageHeader>
+      {header}
 
       {(list.driversRestricted || list.backgroundLimited) && (
         <aside className="tw-note chamfer" data-testid="driver-policy">
@@ -114,14 +74,14 @@ export function DriversPage() {
 
       <div className="drv-top" data-stagger>
         <GpuCard gpu={list.gpu} nvidia={nvidia} checked={!!check} admin={list.admin} busy={busy} launched={launched}
-          onInstall={() => setPending({ kind: 'nvidia' })} />
+          onInstall={() => ask({ kind: 'nvidia' })} />
         <div className="drv-check">
           <button type="button" className="btn btn-crimson chamfer drv-check-btn" disabled={checking} onClick={runCheck}>
             <span className={checking ? 'drv-seal spin' : 'drv-seal'} aria-hidden="true">探</span>
             Проверить обновления
           </button>
           <small>
-            {checking ? 'Спрашиваю Windows Update и NVIDIA — до минуты…'
+            {checking ? `Спрашиваю Windows Update${withNvidia ? ' и NVIDIA' : ''} — до минуты…`
               : check ? `Проверено в ${new Date(check.checkedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`
               : 'Akuma не проверяет сама: только по этой кнопке'}
           </small>
@@ -132,14 +92,14 @@ export function DriversPage() {
 
       {check && (
         <UpdatesSection updates={check.windowsUpdate} error={check.windowsUpdateError} admin={list.admin} busy={busy}
-          onInstall={ids => setPending({ kind: 'wu', ids })} />
+          onInstall={ids => ask({ kind: 'wu', ids })} />
       )}
 
       <DevicesSection devices={list.devices} onProperties={properties} />
 
       {pending && (
         <InstallDialog pending={pending} version={nvidia?.latest?.version} busy={busy}
-          onYes={() => install(pending, !!pending.point)} onNo={() => setPending(null)} />
+          onYes={() => install(pending, !!pending.point)} onNo={() => ask(null)} />
       )}
     </div>
   );
@@ -151,9 +111,10 @@ function InstallDialog({ pending, version, busy, onYes, onNo }: {
   const what = pending.kind === 'nvidia'
     ? `драйвер NVIDIA ${version ?? ''}`.trim()
     : pending.ids.length === 1 ? 'драйвер из Windows Update' : `драйверы из Windows Update (${pending.ids.length})`;
+  const box = useDialog(onNo);
   return createPortal(
     <div className="tw-dialog-back" role="presentation">
-      <div className="tw-dialog card chamfer-lg" role="dialog" aria-modal="true" aria-labelledby="drv-dialog-title" data-testid="drv-confirm">
+      <div ref={box} tabIndex={-1} className="tw-dialog card chamfer-lg" role="dialog" aria-modal="true" aria-labelledby="drv-dialog-title" data-testid="drv-confirm">
         {pending.point ? (
           <>
             <h3 className="card-title" id="drv-dialog-title">Точку восстановления создать не удалось</h3>

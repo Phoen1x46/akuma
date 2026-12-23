@@ -1,7 +1,7 @@
 // Mock of «Главная» health: a PC with a few things to fix and some seals earned.
 import type { HealthIssue, HealthView, SealView } from './bridge';
 
-export interface HomeMockOptions { perfectPc?: boolean; newSeal?: boolean; healthFails?: boolean }
+export interface HomeMockOptions { perfectPc?: boolean; newSeal?: boolean; healthFails?: boolean; healthUnread?: boolean }
 
 const ISSUES: HealthIssue[] = [
   { key: 'drivers', title: 'Проблемные устройства: 1', text: 'Устройство с ошибкой или без драйвера может работать плохо или не работать вовсе.', penalty: 15, tab: 'drivers' },
@@ -28,9 +28,10 @@ export async function homeInvoke(params: unknown, o: HomeMockOptions): Promise<H
   if (o.healthFails) throw new Error('Windows не ответила на запрос сведений об устройствах');
   const fresh = (params as { fresh?: boolean } | undefined)?.fresh;
   const now = new Date().toISOString();
+  const unread = o.healthUnread ? ['устройства', 'автозагрузку'] : [];
   if (o.perfectPc) {
     const all = SEALS.map(s => ({ ...s, at: s.at ?? now }));
-    return { score: 100, verdict: 'Демон доволен', issues: [], seals: all, newSeals: [], checkedAt: now };
+    return { score: 100, verdict: 'Демон доволен', issues: [], seals: all, newSeals: [], checkedAt: now, unread };
   }
   const issues = ISSUES;
   const score = 100 - issues.reduce((a, i) => a + i.penalty, 0);
@@ -41,5 +42,5 @@ export async function homeInvoke(params: unknown, o: HomeMockOptions): Promise<H
     if (!stamped || fresh) newSeals = seals.filter(s => s.id === 'green-demon');
     stamped = true;
   }
-  return { score, verdict: score >= 85 ? 'Демон доволен' : score >= 60 ? 'Есть над чем поработать' : 'Демону нужна помощь', issues, seals, newSeals, checkedAt: now };
+  return { score, verdict: score >= 85 ? 'Демон доволен' : score >= 60 ? 'Есть над чем поработать' : 'Демону нужна помощь', issues, seals, newSeals, checkedAt: now, unread };
 }

@@ -33,7 +33,10 @@ public static class ThirdPartyServices
     public static bool IsMicrosoft(string? publisher) => publisher?.Contains("Microsoft", StringComparison.OrdinalIgnoreCase) == true;
 
     public static bool IsProtected(ServiceEntry e) =>
-        ProtectedNames.IsProtectedService(e.Name) || ProtectedNames.IsProtectedCommand(e.ImagePath);
+        ProtectedNames.IsProtectedService(e.Name) || ProtectedNames.IsProtectedCommand(e.ImagePath)
+        || Words(e.Title).Any(ProtectedNames.IsProtected); // «Мой VPN» run through nssm.exe: only the title tells
+
+    static IEnumerable<string> Words(string title) => title.Split(' ', StringSplitOptions.RemoveEmptyEntries).Prepend(title);
 
     public static Tweak ToTweak(ServiceEntry e) =>
         new("service:" + e.Name, TweakCategory.Services, Risk.Low, false, WinVer.Both, Restart.Reboot, e.Title, "", "", null,

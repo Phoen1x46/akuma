@@ -110,4 +110,33 @@ public class GameDetectorTests
         var d = new GameDetector();
         Assert.Null(Feed(d, (0, W(exe: exe, path: path, covers: false)), (6, W(exe: exe, path: path, covers: false))));
     }
+
+    [Theory]
+    [InlineData("dota2.exe", @"D:\SteamLibrary\steamapps\common\dota 2 beta\game\bin\win64\dota2.exe", 5, true)]
+    [InlineData("light.exe", @"D:\SteamLibrary\steamapps\common\Light Game\light.exe", 3, true)]
+    [InlineData("light.exe", @"D:\SteamLibrary\steamapps\common\Light Game\light.exe", 1, false)]
+    [InlineData("blender.exe", @"D:\SteamLibrary\steamapps\common\Blender\blender.exe", 60, false)]
+    [InlineData("RockstarLauncher.exe", @"D:\SteamLibrary\steamapps\common\RDR2\RockstarLauncher.exe", 60, false)]
+    [InlineData("vivaldi.exe", @"C:\Programs\Vivaldi\vivaldi.exe", 60, false)]
+    [InlineData("mpc-be64.exe", @"C:\Programs\MPC-BE\mpc-be64.exe", 60, false)]
+    public void Light_games_are_games_and_programs_are_not(string exe, string path, double gpu, bool game)
+    {
+        var w = W(exe: exe, path: path, gpu: gpu);
+        Assert.Equal(game ? 100 : null, Feed(new GameDetector(), (0, w), (2, w), (4, w), (6, w)));
+    }
+
+    [Theory]
+    [InlineData("Counter-Strike Global Offensive", "cs2.exe", "Counter-Strike 2")]
+    [InlineData("Counter-Strike Global Offensive", "", "Counter-Strike 2")]
+    [InlineData("Counter-Strike Global Offensive", "csgo.exe", "Counter-Strike Global Offensive")]
+    [InlineData("dota 2 beta", "dota2.exe", "Dota 2")]
+    [InlineData("Fortnite", "FortniteClient-Win64-Shipping.exe", "Fortnite")]
+    public void Shown_names(string name, string exe, string expected) => Assert.Equal(expected, GameDetector.DisplayName(name, exe));
+
+    [Theory]
+    [InlineData("javaw.exe", "Minecraft 1.21.4 - Одиночная игра", "Minecraft")]
+    [InlineData("javaw.exe", "Project Zomboid", "Project Zomboid")]
+    [InlineData("javaw.exe", "", null)]
+    [InlineData("game.exe", "Minecraft", null)]
+    public void Java_games_are_named_after_their_window(string exe, string title, string? expected) => Assert.Equal(expected, GameDetector.JavaGame(exe, title));
 }

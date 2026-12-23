@@ -89,4 +89,14 @@ public class PresentMonCsvTests
         }
         finally { CultureInfo.CurrentCulture = saved; }
     }
+
+    [Fact]
+    public void A_comma_in_the_exe_name_does_not_lose_the_frames()
+    {
+        var csv = new PresentMonCsv();
+        Assert.True(csv.TryHeader("Application,ProcessID,SwapChainAddress,FrameTime,CPUBusy,GPUBusy,DisplayedTime"));
+        Assert.True(csv.TryParse("One, Two.exe,42,0xA,10.5,3,6,NA", out var chain, out var f));
+        Assert.Equal(("0xA", 10.5, 3.0, 6.0, false), (chain, f.FrameMs, f.CpuBusyMs, f.GpuBusyMs, f.Displayed));
+        Assert.False(csv.TryParse("Game.exe,42,0xA,10.5", out _, out _));
+    }
 }

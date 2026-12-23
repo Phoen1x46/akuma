@@ -1,5 +1,5 @@
 // Mock of the «Драйверы» bridge: a gaming PC with an NVIDIA card, a couple of problems and a VPN adapter.
-import type { DeviceView, DriversCheck, DriversInstall, DriversList, NvidiaInstall, RestorePoint } from './bridge';
+import type { DeviceView, DriversCheck, DriversInstall, DriversList, DriversState, NvidiaInstall, RestorePoint } from './bridge';
 
 export interface DriversMockOptions {
   graphics?: 'amd' | 'intel';
@@ -10,9 +10,12 @@ export interface DriversMockOptions {
   nvidiaNewer?: boolean;
   /** the NVIDIA download hangs until «Отменить» */
   slowDownload?: boolean;
+  /** how an install ended while Akuma was in the tray */
+  driversNote?: string;
 }
 
 let cancelled = false;
+let launched = false;
 
 const dev = (id: string, name: string, cls: string, classTitle: string, provider: string | null, version: string | null,
   date: string | null, age: string, extra: Partial<DeviceView> = {}): DeviceView =>
@@ -84,8 +87,11 @@ export async function driversInvoke(method: string, params: unknown, o: DriversM
         if (cancelled) throw new Error('Загрузка отменена');
       }
       emit('drivers.progress', { source: 'nvidia', stage: 'verify', percent: 100 });
+      launched = true;
       return { restorePoint: rp, started: true } satisfies NvidiaInstall;
     }
+    case 'drivers.state':
+      return { busy: false, progress: null, launched, reboot: false, note: o.driversNote ?? null, failed: false, at: 1 } satisfies DriversState;
     case 'drivers.cancel':
       cancelled = true;
       return null;

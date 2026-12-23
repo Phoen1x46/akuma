@@ -9,19 +9,29 @@ namespace Akuma.Host;
 internal static class AppApi
 {
     public sealed record OnParams(bool On);
-    /// <param name="Available">only the installed copy may start with Windows (see <see cref="Autostart"/>)</param>
-    public sealed record AutostartView(bool On, bool Available);
+    /// <param name="Problem">why Akuma cannot start with Windows here; null when it can</param>
+    public sealed record AutostartView(bool On, string? Problem);
     public sealed record UpdateView(string? Latest, bool Newer);
 
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 1 << 20 };
     static readonly string Exe = Environment.ProcessPath!;
 
-    static AutostartView View() => new(Autostart.IsOn(Environment.UserName, Exe), Installer.IsInstalledCopy(Exe, SetupPaths.Machine()));
+    static readonly string? OtherUser = Akuma.Core.SystemInfo.SessionUser.Other();
+
+    /// <summary>The player has an ordinary account and typed an administrator's password: said at every start.</summary>
+    public static string? OtherUserNotice => OtherUser is null ? null
+        : $"В Windows вошёл «{OtherUser}», а Akuma запущена от имени «{Environment.UserName}». Игры записываются, но настройки «для пользователя», " +
+          $"автозагрузка и очистка относятся к «{Environment.UserName}». Автозапуск Akuma в таком режиме не работает.";
+
+    static AutostartView View() => new(Autostart.IsOn(Environment.UserName, Exe),
+        !Installer.IsInstalledCopy(Exe, SetupPaths.Machine()) ? "Работает у установленной Akuma. Сейчас программа запущена без установки."
+        : OtherUser is not null ? $"Не работает, пока в Windows входит «{OtherUser}», а Akuma запускается от имени «{Environment.UserName}»."
+        : null);
 
     static AutostartView Set(bool on)
     {
         if (!on) Autostart.Disable(Environment.UserName);
-        else if (!View().Available) throw new InvalidOperationException("Автозапуск работает только у установленной Akuma: запусти скачанный файл и нажми «Установить»");
+        else if (View().Problem is { } problem) throw new InvalidOperationException(problem);
         else Autostart.Enable(Environment.UserName, WindowsIdentity.GetCurrent().User!.Value, Exe);
         return View();
     }

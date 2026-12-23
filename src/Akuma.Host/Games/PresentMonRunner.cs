@@ -26,9 +26,15 @@ internal sealed class PresentMonRunner : IFrameFeed
     /// <summary>Why the last capture ended: after Idle or WindowGone the game may come back and be recorded again.</summary>
     public CaptureStop LastStop { get; private set; }
 
+    /// <summary>PresentMon could not be started at all (an antivirus, a policy).</summary>
+    public event Action? Blocked;
+
+    private Task _cleanup = Task.CompletedTask;
+
     public async Task<FeedResult> RunAsync(int pid, Action<string, Frame> onFrame, CancellationToken ct)
     {
         LastStop = CaptureStop.Other;
+        await _cleanup; // the last capture's session is closed by name: it must not close this one
         FileStream? pinned;
         try { pinned = Unpack(); }
         catch (UnauthorizedAccessException) { return FeedResult.NeedsAdmin; } // Program Files needs administrator rights
@@ -47,9 +53,20 @@ internal sealed class PresentMonRunner : IFrameFeed
             using var target = game;
             using var capture = CancellationTokenSource.CreateLinkedTokenSource(ct);
             ct = capture.Token;
-            using var proc = Start("--process_id", pid.ToString(CultureInfo.InvariantCulture), "--output_stdout",
-                "--no_console_stats", "--v2_metrics", "--no_track_input", "--terminate_on_proc_exit",
-                "--session_name", SessionName, "--stop_existing_session");
+            Process started;
+            try
+            {
+                started = Start("--process_id", pid.ToString(CultureInfo.InvariantCulture), "--output_stdout",
+                    "--no_console_stats", "--v2_metrics", "--no_track_input", "--terminate_on_proc_exit",
+                    "--session_name", SessionName, "--stop_existing_session");
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
+            {
+                ErrorLog.Write(ex);
+                Blocked?.Invoke();
+                return FeedResult.Failed;
+            }
+            using var proc = started;
             Launches++;
             var lastFrame = new[] { Stopwatch.GetTimestamp() };
             var watch = WatchGameAsync(target, capture, () => Stopwatch.GetElapsedTime(Volatile.Read(ref lastFrame[0])));
@@ -105,6 +122,8 @@ internal sealed class PresentMonRunner : IFrameFeed
 
     /// <summary>No frames for this long while the game is not in front: it only left a window behind (exit dialog, crash box).</summary>
     internal static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(3);
+    /// <summary>Another game in front for this long: the one left drawing in the background makes room for it.</summary>
+    private static readonly TimeSpan OtherGameLimit = TimeSpan.FromMinutes(1);
 
     private static async Task<CaptureStop> WatchGameAsync(Process game, CancellationTokenSource capture, Func<TimeSpan> sinceFrame)
     {
@@ -112,10 +131,17 @@ internal sealed class PresentMonRunner : IFrameFeed
         // It may have closed already when we make the first poll.
         bool HasWindow() => WindowsProbe.HasVisibleWindow(game.Id);
         bool InFront() => WindowsProbe.IsForeground(game.Id);
+        using var probe = new WindowsProbe();
+        var detector = new GameDetector();
+        bool OtherGame()
+        {
+            var w = InFront() ? null : probe.Foreground(); // the probe reads GPU counters: not while the game itself is in front
+            return detector.Update(w, DateTimeOffset.UtcNow) is int other && other != game.Id;
+        }
         try
         {
             return await CaptureLifetime.WatchAsync(() => game.HasExited, HasWindow, capture,
-                TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(15), seenWindow: true, sinceFrame, InFront, IdleLimit);
+                TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(15), seenWindow: true, sinceFrame, InFront, IdleLimit, OtherGame, OtherGameLimit);
         }
         catch (InvalidOperationException) { capture.Cancel(); return CaptureStop.Other; }
         catch (System.ComponentModel.Win32Exception ex)
@@ -126,7 +152,7 @@ internal sealed class PresentMonRunner : IFrameFeed
             {
                 try { using var p = Process.GetProcessById(game.Id); return false; }
                 catch (ArgumentException) { return true; }
-            }, HasWindow, capture, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(15), seenWindow: true, sinceFrame, InFront, IdleLimit);
+            }, HasWindow, capture, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(15), seenWindow: true, sinceFrame, InFront, IdleLimit, OtherGame, OtherGameLimit);
         }
     }
 
@@ -144,16 +170,19 @@ internal sealed class PresentMonRunner : IFrameFeed
         return Process.Start(psi) ?? throw new IOException("PresentMon did not start");
     }
 
-    /// <summary>Kills the capture and closes its ETW session, which would otherwise outlive the killed process.</summary>
-    private static void Stop(Process proc)
+    /// <summary>
+    /// Kills the capture and closes its ETW session, which would otherwise outlive the killed process. The closing is not waited for:
+    /// it takes up to 5 s, and at a Windows shutdown the match must be saved first.
+    /// </summary>
+    private void Stop(Process proc)
     {
         try { if (!proc.HasExited) proc.Kill(); }
         catch (InvalidOperationException) { }
         catch (System.ComponentModel.Win32Exception ex) { ErrorLog.Write(ex); }
         try
         {
-            using var cleanup = Start("--terminate_existing_session", "--session_name", SessionName);
-            cleanup.WaitForExit(5000);
+            var cleanup = Start("--terminate_existing_session", "--session_name", SessionName);
+            _cleanup = Task.Run(() => { using (cleanup) cleanup.WaitForExit(5000); });
         }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { ErrorLog.Write(ex); }
     }

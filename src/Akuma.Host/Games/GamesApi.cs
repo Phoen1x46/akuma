@@ -30,6 +30,9 @@ internal static class GamesApi
         recorder.Live += live => { if (form.ShownToUser) form.Post(BridgeRouter.Event("game.live", live)); };
         recorder.Ended += (game, id) => form.Post(BridgeRouter.Event("game.ended", new EndedEvent(id, game)));
 
+        recorder.Trouble += (title, text) => { if (form.IsHandleCreated) form.BeginInvoke(() => form.Tray.Warn(title, text)); };
+
+        form.ShutdownReason = () => recorder.Current is null ? null : "Akuma сохраняет запись игры";
         form.FormClosed += (_, _) => recorder.Stop(); // exit or Windows shutdown: the game so far is still saved
         recorder.Start();
 

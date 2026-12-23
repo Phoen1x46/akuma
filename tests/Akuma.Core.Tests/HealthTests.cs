@@ -142,4 +142,11 @@ public sealed class SealsTests : IDisposable
         Assert.Equal(["guardian"], fresh.Select(s => s.Id));
         Assert.Equal(8, all.Count);
     }
+
+    [Fact]
+    public void What_could_not_be_read_is_named()
+    {
+        Assert.Equal(["устройства", "место на диске", "мусор", "автозагрузку", "твики"], new HealthFacts(null, null, null, null, null, null, null).Unread);
+        Assert.Empty(new HealthFacts(0, 50, 0, 1, 0, null, null).Unread);
+    }
 }

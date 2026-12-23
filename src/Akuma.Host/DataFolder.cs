@@ -16,14 +16,19 @@ internal static class DataFolder
     /// <summary>Why the protected folder could not be used (then Akuma falls back to the old folder); null when all is well.</summary>
     public static string? Problem { get; private set; }
 
+    /// <summary>No data of this user has been moved here yet.</summary>
+    public static bool FirstRun { get; private set; }
+
     static string Init()
     {
         try
         {
             var users = Path.Combine(Shared, "users");
+            DownloadFolder.SetForeignAside(Shared);
             DownloadFolder.Prepare(users);
             var dir = Path.Combine(users, WindowsIdentity.GetCurrent().User!.Value);
             DownloadFolder.Prepare(dir);
+            FirstRun = !File.Exists(Path.Combine(dir, Akuma.Core.Setup.DataMigration.Mark));
             Migrate(dir);
             return dir;
         }

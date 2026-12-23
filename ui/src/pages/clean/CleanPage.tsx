@@ -18,6 +18,9 @@ const SECTIONS = [
 type SectionId = (typeof SECTIONS)[number]['id'];
 const KEY = 'akuma.cleanSection';
 
+/** «Исправить» on the home page leads right to the section with the problem. */
+export const askSection = (id: SectionId) => sessionStorage.setItem(KEY, id);
+
 function saved(): SectionId {
   const v = sessionStorage.getItem(KEY);
   return SECTIONS.some(s => s.id === v) ? (v as SectionId) : 'startup';

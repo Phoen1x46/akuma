@@ -36,6 +36,19 @@ public static class DownloadFolder
         }
     }
 
+    /// <summary>
+    /// A folder of ours that somebody else made first (anyone may create folders in %ProgramData%) is renamed out of the way:
+    /// otherwise an ordinary program could switch the protected folder off for good just by creating it before Akuma does.
+    /// </summary>
+    public static void SetForeignAside(string dir)
+    {
+        var info = new DirectoryInfo(dir);
+        if (!info.Exists || !Environment.IsPrivilegedProcess) return;
+        if (!info.Attributes.HasFlag(FileAttributes.ReparsePoint)
+            && TrustedOwner(info.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier)) return;
+        Directory.Move(dir, $"{dir}.foreign-{DateTime.Now:yyyyMMdd-HHmmss}");
+    }
+
     static DirectorySecurity Locked()
     {
         var s = new DirectorySecurity();

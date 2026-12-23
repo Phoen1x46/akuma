@@ -6,7 +6,7 @@ import { SessionControls } from './SessionControls';
 import { SessionChart } from '../components/SessionChart';
 import { stamp } from '../components/Stamp';
 import { formatNumber } from '../components/Stat';
-import { useDemonMode } from '../secret/useSecret';
+import { useDark } from '../secret/useSecret';
 import { causeOf, dipText } from './causes';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -34,9 +34,9 @@ function BackgroundRule({name}: {name: string}) {
     setNote('');
     try {
       if (!item) {
-        const items = await invoke<ProcessItem[]>('processes.top');
-        const match = items.find(p => p.name.toLowerCase() === name.toLowerCase());
-        if (!match || !match.path) setNote('Сейчас программа не найдена среди активных процессов с известным путём.');
+        const match = await invoke<ProcessItem | null>('processes.find', { name });
+        if (!match) setNote('Сейчас эта программа не запущена. Открой её и проверь снова.');
+        else if (!match.path) setNote('Не удалось определить единый путь к программе. Ритуал её не закроет.');
         else if (match.protected || match.windows) setNote('Программа защищена. Ритуал её не закроет.');
         else if (match.inRitual) {
           const state = await invoke<RitualView>('ritual.get');
@@ -81,7 +81,8 @@ function Tile({ label, value, unit, digits = 0 }: { label: string; value: number
 export function SessionView({ id, flip, onBack, onDeleted }: { id: string; flip: boolean; onBack: () => void; onDeleted: () => void }) {
   const [r, setR] = useState<SessionRecord | null | undefined>(undefined);
   const [confirm, setConfirm] = useState(false);
-  const demon = useDemonMode();
+  const [deleting, setDeleting] = useState(false);
+  const dark = useDark();
 
   useEffect(() => {
     let alive = true;
@@ -92,9 +93,10 @@ export function SessionView({ id, flip, onBack, onDeleted }: { id: string; flip:
   const dips = useMemo(() => [...(r?.dips ?? [])].sort((a, b) => a.atS - b.atS), [r]);
 
   const remove = async () => {
+    setDeleting(true);
     const ok = await invoke<boolean>('games.delete', { id }).catch(() => false);
     stamp(ok ? { kanji: '消', title: 'Сессия удалена' } : { kanji: '誤', title: 'Не удалось удалить сессию' });
-    if (ok) onDeleted();
+    if (ok) onDeleted(); else setDeleting(false);
   };
 
   const s = r?.summary;
@@ -105,8 +107,8 @@ export function SessionView({ id, flip, onBack, onDeleted }: { id: string; flip:
         {r && (confirm ? (
           <div className="sv-confirm chamfer" data-testid="delete-confirm">
             <span>Удалить эту сессию навсегда?</span>
-            <button className="btn btn-crimson" onClick={remove}>Да, удалить</button>
-            <button className="btn btn-ghost" onClick={() => setConfirm(false)}>Отмена</button>
+            <button className="btn btn-crimson" disabled={deleting} onClick={remove}>Да, удалить</button>
+            <button className="btn btn-ghost" disabled={deleting} onClick={() => setConfirm(false)}>Отмена</button>
           </div>
         ) : (
           <button className="btn btn-ghost sv-delete" onClick={() => setConfirm(true)}>Удалить сессию</button>
@@ -136,10 +138,11 @@ export function SessionView({ id, flip, onBack, onDeleted }: { id: string; flip:
             <Tile label="1 % low" value={s.low1Fps} />
             <Tile label="0,1 % low" value={s.low01Fps || null} />
             <Tile label="Рывков в минуту" value={s.stuttersPerMin} digits={1} />
-            {s.gpuBoundPct + s.cpuBoundPct > 0 && (
+            {s.gpuBoundPct + s.cpuBoundPct + (s.cappedPct ?? 0) > 0 && (
               <>
                 <Tile label="Упор в видеокарту" value={s.gpuBoundPct} unit="%" />
                 <Tile label="Упор в процессор" value={s.cpuBoundPct} unit="%" />
+                {(s.cappedPct ?? 0) >= 1 && <Tile label="Упор в лимит кадров" value={s.cappedPct!} unit="%" />}
               </>
             )}
           </div>
@@ -155,7 +158,7 @@ export function SessionView({ id, flip, onBack, onDeleted }: { id: string; flip:
             {hasData(r.worstMs) && (
               <section className="card chamfer">
                 <h3 className="card-title">Худший кадр <small>чем ниже, тем ровнее</small></h3>
-                <SessionChart values={r.worstMs} stepS={r.stepS} rgb={demon ? '242,240,238' : '14,14,16'} unit="мс" testId="chart-worst" label="График худшего кадра" />
+                <SessionChart values={r.worstMs} stepS={r.stepS} rgb={dark ? '242,240,238' : '14,14,16'} unit="мс" testId="chart-worst" label="График худшего кадра" />
               </section>
             )}
             {hasData(r.gpuTemp) && (

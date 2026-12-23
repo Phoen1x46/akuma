@@ -29,7 +29,8 @@ export function useReducedMotion(): boolean {
 }
 
 export function useTelemetry(): TelemetrySnapshot | null {
-  const [snap, setSnap] = useState<TelemetrySnapshot | null>(null);
+  // the latest one right away: the next tick is up to a second off, and «нет данных» would flash
+  const [snap, setSnap] = useState<TelemetrySnapshot | null>(() => Date.now() - lastTick < 3000 ? history.at(-1) ?? null : null);
   useEffect(() => on<TelemetrySnapshot>('telemetry.tick', setSnap), []);
   return snap;
 }
@@ -37,8 +38,12 @@ export function useTelemetry(): TelemetrySnapshot | null {
 // The last minute of snapshots is collected from app start, so charts are already full when the tab opens.
 const HISTORY = 60;
 let history: TelemetrySnapshot[] = [];
+let lastTick = 0;
 const historySubs = new Set<() => void>();
 on<TelemetrySnapshot>('telemetry.tick', s => {
+  const now = Date.now();
+  if (now - lastTick > 5000) history = []; // the window was minimized: that old minute is not the last one any more
+  lastTick = now;
   history = history.length >= HISTORY ? [...history.slice(history.length - HISTORY + 1), s] : [...history, s];
   historySubs.forEach(notify => notify());
 });

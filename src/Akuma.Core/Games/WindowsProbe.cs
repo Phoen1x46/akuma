@@ -28,7 +28,6 @@ public sealed class WindowsProbe : IDisposable
         return new WindowFacts((int)pid, exe, path, Title(hwnd), covers, gpu);
     }
 
-    /// <summary>Имя игры для карточки: название продукта из exe, иначе папка игры в библиотеке, иначе имя exe.</summary>
     /// <summary>Процесс окна переднего плана (0 — нет окна). Дёшево: два вызова user32.</summary>
     public static int ForegroundPid()
     {
@@ -36,8 +35,10 @@ public sealed class WindowsProbe : IDisposable
         return hwnd != IntPtr.Zero && GetWindowThreadProcessId(hwnd, out uint pid) != 0 ? (int)pid : 0;
     }
 
-    public static string Name(string exe, string? path)
+    /// <summary>Имя игры для карточки: название продукта из exe, иначе папка игры в библиотеке, иначе имя exe.</summary>
+    public static string Name(string exe, string? path, string title = "")
     {
+        if (GameDetector.JavaGame(exe, title) is { } java) return java;
         try
         {
             if (path is not null && FileVersionInfo.GetVersionInfo(path).ProductName is { Length: > 1 } product

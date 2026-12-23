@@ -53,9 +53,9 @@ export function ServicesSection() {
               </div>
               <span key={s.mode} className={`cl-state ${auto ? 'on' : ''}`} data-testid="cl-state">{MODE[s.mode]}</span>
               <div className="cl-actions">
-                {s.protected ? <Locked /> : (
+                {s.protected && !s.canRevert ? <Locked /> : (
                   <>
-                    {auto && (
+                    {auto && !s.protected && (
                       <button type="button" className="btn btn-crimson chamfer" disabled={busy} onClick={() => act(s, 'services.manual')}>
                         Запускать вручную
                       </button>

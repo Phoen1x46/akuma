@@ -69,7 +69,7 @@ public sealed class SessionStoreTests : IDisposable
         _store.Save(Session(Day.AddHours(2), "cs2.exe"));
         _store.Save(Session(Day.AddHours(3), "DOTA2.exe"));
         _store.Save(Session(Day.AddHours(1), "")); // legacy record without exe
-        Assert.Equal([("Dota 2", "DOTA2.exe"), ("Dota 2", "cs2.exe")], _store.Games());
+        Assert.Equal([("Dota 2", "DOTA2.exe", null), ("Counter-Strike 2", "cs2.exe", null)], _store.Games());
     }
 
     [Fact]

@@ -12,6 +12,10 @@ internal sealed class TrayController : IDisposable
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => exit());
 
+        // when Explorer restarts it tells every program to put its tray icon back, but Windows does not let an ordinary
+        // program's message through to an elevated one: without this Akuma would stay without an icon, and without «Выход»
+        ChangeWindowMessageFilter(RegisterWindowMessageW("TaskbarCreated"), 1 /* MSGFLT_ADD */);
+
         _icon = new NotifyIcon
         {
             Icon = icon,
@@ -38,6 +42,16 @@ internal sealed class TrayController : IDisposable
         if (_hintShown) return;
         _hintShown = true;
         _icon.ShowBalloonTip(3000, "Akuma в трее", "Демон продолжает следить за играми. Двойной клик — открыть.", ToolTipIcon.None);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern uint RegisterWindowMessageW(string name);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ChangeWindowMessageFilter(uint message, uint flag);
+
+    public void Warn(string title, string text)
+    {
+        if (!_disposed) _icon.ShowBalloonTip(10_000, title, text, ToolTipIcon.Warning);
     }
 
     private bool _disposed;

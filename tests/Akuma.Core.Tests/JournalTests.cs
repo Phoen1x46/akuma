@@ -77,4 +77,21 @@ public sealed class JournalTests : IDisposable
         File.WriteAllText(File_, """[{"tweakId":"ad-id-off","at":"2026-12-09T12:00:00+01:00","before":{"k":null}}]""");
         Assert.Null(new Journal(File_).Get("ad-id-off"));
     }
+
+    [Theory]
+    [InlineData(0)]    // what a power cut can leave: an empty file
+    [InlineData(4096)] // or one full of zeros
+    public void A_torn_file_does_not_cost_the_older_entries(int zeros)
+    {
+        var j = new Journal(File_);
+        j.Put(Entry("ad-id-off"));
+        j.Put(Entry("tailored-off"));
+        File.WriteAllBytes(File_, new byte[zeros]);
+
+        var again = new Journal(File_);
+        Assert.NotNull(again.Get("ad-id-off"));
+        Assert.Null(again.BrokenFile); // recovered: nothing to frighten the user with
+        again.Put(Entry("activity-off"));
+        Assert.NotNull(new Journal(File_).Get("ad-id-off"));
+    }
 }

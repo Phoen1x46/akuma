@@ -6,7 +6,7 @@ public readonly record struct Frame(double FrameMs, double CpuBusyMs, double Gpu
 public sealed record FrameSummary(
     int Frames, double Seconds, double AvgFps, double Low1Fps, double Low01Fps,
     double MedianMs, double P99Ms, int Stutters, double StuttersPerMin,
-    int Smoothness, string Rank, double GpuBoundPct, double CpuBoundPct);
+    int Smoothness, string Rank, double GpuBoundPct, double CpuBoundPct, double CappedPct = 0);
 
 /// <summary>Секунда сессии; null — в эту секунду кадров не было (игра свёрнута, загрузка).</summary>
 public sealed record SecondBucket(int Second, double? Fps, double? WorstMs, double? MedianMs);
@@ -31,17 +31,21 @@ public static class FrameMath
 
     // one pass over the frames and one array of frame times: a two-hour session at 240 FPS is 1.7 million frames,
     // and a copied list of them per step used to triple the memory at the end of a session
-    public static FrameSummary Summarize(IReadOnlyList<Frame> frames)
+    /// <param name="held">seconds held by a frame cap (see <see cref="Held"/>): waiting for the cap is not work of the CPU</param>
+    public static FrameSummary Summarize(IReadOnlyList<Frame> frames, bool[]? held = null)
     {
-        int count = 0, gpuBound = 0, cpuBound = 0;
-        double totalMs = 0;
+        int count = 0, gpuBound = 0, cpuBound = 0, capped = 0;
+        double totalMs = 0, t = 0;
         for (int i = 0; i < frames.Count; i++)
         {
             var f = frames[i];
+            int second = (int)(t / 1000);
+            t += Math.Max(0, f.FrameMs);
             if (!IsPlay(f)) continue;
             count++;
             totalMs += f.FrameMs;
             if (GpuBound(f)) gpuBound++;
+            else if (held is not null && second < held.Length && held[second]) capped++;
             else if (CpuBound(f)) cpuBound++;
         }
         if (count == 0) return new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, Rank(0), 0, 0);
@@ -52,7 +56,7 @@ public static class FrameMath
         Array.Reverse(sorted);
 
         double seconds = totalMs / 1000;
-        double avg = 1000 * count / totalMs;
+        double avg = 1000.0 * count / totalMs; // not «1000 * count»: that overflows after 2.1 million frames, 3.6 h at 165 FPS
         double low1 = LowFps(sorted, 0.01), low01 = LowFps(sorted, 0.001);
         int stutters = StutterIndexes(frames).Count;
         double perMin = stutters / (seconds / 60);
@@ -61,7 +65,31 @@ public static class FrameMath
         return new(count, seconds, avg, low1, low01,
             Percentile(sorted, 0.5), Percentile(sorted, 0.99), stutters, perMin, smooth, Rank(smooth),
             100.0 * gpuBound / count,
-            100.0 * cpuBound / count);
+            100.0 * cpuBound / count,
+            100.0 * capped / count);
+    }
+
+    /// <summary>
+    /// Seconds held by a frame cap. PresentMon counts the sleep inside a game's own limiter as CPU work, so a game resting at its
+    /// cap looks 100 % CPU-bound. A cap shows as many seconds at exactly the same FPS (in real matches 44–77 % of them,
+    /// against at most 35 % when the CPU really is the limit); there may be two, one for the lobby and one for the match.
+    /// </summary>
+    public static bool[] Held(IReadOnlyList<SecondBucket> seconds)
+    {
+        var held = new bool[seconds.Count];
+        var fps = seconds.Where(s => s.Fps is not null).Select(s => s.Fps!.Value).ToArray();
+        if (fps.Length < 60) return held;
+        Array.Sort(fps);
+        int Below(double v) { int i = Array.BinarySearch(fps, v); if (i < 0) return ~i; while (i > 0 && fps[i - 1] >= v) i--; return i; }
+        var caps = fps.Where(v => Below(v * 1.002) - Below(v * 0.998) >= 0.15 * fps.Length).ToArray();
+        if (caps.Length < 0.4 * fps.Length) return held;
+        for (int i = 0; i < held.Length; i++)
+        {
+            if (seconds[i].Fps is not double v) continue;
+            // a second with one late frame falls just short of the cap and is still held by it
+            held[i] = caps.Any(c => v >= 0.97 * c && v <= 1.002 * c);
+        }
+        return held;
     }
 
     /// <summary>Кадр упёрся в видеокарту: она была занята ≥ 85 % времени кадра.</summary>
@@ -74,24 +102,34 @@ public static class FrameMath
     public static IReadOnlyList<int> StutterIndexes(IReadOnlyList<Frame> frames)
     {
         var result = new List<int>();
-        var window = new Queue<double>(StutterWindow);
-        var scratch = new double[StutterWindow]; // reused for every median: a new array per frame was ~2 GB of garbage per 2 h at 240 FPS
+        // the last frame times, in order of arrival and sorted: sorting them anew for every frame took most of the time
+        // of saving a long session, and at a Windows shutdown there are only seconds for that
+        var ring = new double[StutterWindow];
+        var sorted = new double[StutterWindow];
+        int n = 0, oldest = 0;
         bool inStutter = false;
         for (int i = 0; i < frames.Count; i++)
         {
             double ms = frames[i].FrameMs;
             if (ms <= 0 || ms > PauseMs) { inStutter = false; continue; }
             bool slow = false;
-            if (window.Count >= StutterMinHistory)
+            if (n >= StutterMinHistory)
             {
-                window.CopyTo(scratch, 0);
-                double m = MedianInPlace(scratch.AsSpan(0, window.Count));
+                double m = n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
                 slow = ms > Math.Max(2 * m, m + 10);
             }
             if (slow && !inStutter) result.Add(i);
             inStutter = slow;
-            if (window.Count == StutterWindow) window.Dequeue();
-            window.Enqueue(ms);
+            if (n == StutterWindow)
+            {
+                int gone = Array.BinarySearch(sorted, 0, n, ring[oldest]);
+                Array.Copy(sorted, gone + 1, sorted, gone, --n - gone);
+            }
+            int at = Array.BinarySearch(sorted, 0, n, ms);
+            if (at < 0) at = ~at;
+            Array.Copy(sorted, at, sorted, at + 1, n++ - at);
+            sorted[at] = ring[oldest] = ms;
+            oldest = (oldest + 1) % StutterWindow;
         }
         return result;
     }

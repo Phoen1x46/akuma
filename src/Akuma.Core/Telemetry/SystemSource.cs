@@ -2,20 +2,21 @@ using System.Runtime.InteropServices;
 
 namespace Akuma.Core.Telemetry;
 
-/// <summary>CPU, RAM and disk from Windows performance counters — the same numbers Task Manager shows.</summary>
+/// <summary>CPU, RAM and disk from Windows performance counters.</summary>
 public sealed class SystemSource : ISystemSource, IDisposable
 {
     private readonly PdhQuery _query = new();
     // each counter on its own: one broken counter on a "tweaked" PC costs only its own field
-    private readonly PdhCounter? _utility, _processorTime, _performance, _frequency, _diskIdle;
+    private readonly PdhCounter? _processorTime, _utility, _performance, _frequency, _diskIdle;
 
     public SystemSource()
     {
-        _utility = _query.TryAdd(@"\Processor Information(_Total)\% Processor Utility");
-        _processorTime = _query.TryAdd(@"\Processor(_Total)\% Processor Time");
+        // the share of time the CPU was busy. «% Processor Utility» multiplies it by the turbo clock: 77 % busy reads as 100 %
+        _processorTime = _query.TryAdd(@"\Processor Information(_Total)\% Processor Time");
+        _utility = _processorTime is null ? _query.TryAdd(@"\Processor Information(_Total)\% Processor Utility") : null;
         _performance = _query.TryAdd(@"\Processor Information(_Total)\% Processor Performance");
         _frequency = _query.TryAdd(@"\Processor Information(_Total)\Processor Frequency");
-        _diskIdle = _query.TryAdd(@"\PhysicalDisk(_Total)\% Idle Time");
+        _diskIdle = _query.TryAdd(@"\PhysicalDisk(*)\% Idle Time");
         _query.Collect(); // prime rate counters so the first real sample already has values
     }
 
@@ -23,11 +24,11 @@ public sealed class SystemSource : ISystemSource, IDisposable
     {
         _query.Collect();
 
-        var load = Load(_utility?.Value() ?? _processorTime?.Value());
+        var load = Load(_processorTime?.Value() ?? _utility?.Value());
         var perf = _performance?.Value(allowOver100: true);
         var freq = _frequency?.Value();
         double? clock = perf is { } p && freq is { } f ? p * f / 100 : freq;
-        double? disk = _diskIdle?.Value() is { } idle ? Math.Clamp(100 - idle, 0, 100) : null;
+        double? disk = Busiest(_diskIdle?.Instances() ?? []);
 
         var mem = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
         double used = 0, total = 0;
@@ -40,10 +41,11 @@ public sealed class SystemSource : ISystemSource, IDisposable
         return new SystemReading(Round(load), Round(clock, 0), Math.Round(used, 1), Math.Round(total, 1), Round(disk));
     }
 
-    /// <summary>
-    /// «Processor Utility» counts turbo as extra work: a fully busy CPU at 114 % of its base clock reads 114 %, and PDH does not
-    /// cap it. Task Manager shows 100 % then, and so does Akuma.
-    /// </summary>
+    /// <summary>The busiest disk: the average («_Total») shows 50 % when the game's disk is choking and the other one is idle.</summary>
+    internal static double? Busiest(IReadOnlyList<(string Instance, double Value)> idle) => idle
+        .Where(d => d.Instance != "_Total").Select(d => (double?)Math.Clamp(100 - d.Value, 0, 100)).Max();
+
+    /// <summary>PDH does not cap percentages, and «Processor Utility» goes over 100 with turbo.</summary>
     internal static double? Load(double? pct) => pct is { } p ? Math.Clamp(p, 0, 100) : null;
 
     public void Dispose() => _query.Dispose();

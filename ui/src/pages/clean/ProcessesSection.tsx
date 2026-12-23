@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { invoke, type ProcessItem, type StartupItem } from '../../bridge';
 import { stamp } from '../../components/Stamp';
 import { Confirm, Locked, Row, bytes, fail } from './common';
@@ -9,8 +9,14 @@ export function ProcessesSection() {
   const [items, setItems] = useState<ProcessItem[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [kill, setKill] = useState<ProcessItem | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  const load = useCallback(() => invoke<ProcessItem[]>('processes.top').then(setItems).catch(() => setItems(s => s ?? [])), []);
+  // an answer to a question asked before the last action would bring the closed program back for a moment
+  const asked = useRef(0);
+  const load = useCallback(() => {
+    const n = ++asked.current;
+    return invoke<ProcessItem[]>('processes.top').then(list => { if (n === asked.current) { setItems(list); setFailed(false); } }).catch(() => setFailed(true));
+  }, []);
 
   // polled only while this section is open
   useEffect(() => {
@@ -19,13 +25,14 @@ export function ProcessesSection() {
     return () => window.clearInterval(t);
   }, [load]);
 
-  if (!items) return <p className="cl-loading">Измеряю, кто ест память и процессор…</p>;
+  if (!items) return <p className="cl-loading">{failed ? 'Не удалось прочитать список процессов. Пробую снова…' : 'Измеряю, кто ест память и процессор…'}</p>;
 
   const patch = (name: string, p: Partial<ProcessItem>) => setItems(list => list && list.map(x => (x.name === name ? { ...x, ...p } : x)));
 
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
-    try { await work(); } catch (e) { fail(e); } finally { setBusy(false); }
+    asked.current++;
+    try { await work(); } catch (e) { fail(e); } finally { asked.current++; setBusy(false); }
   };
 
   const doKill = (g: ProcessItem) => run(async () => {
@@ -94,7 +101,7 @@ export function ProcessesSection() {
         ))}
       </div>
       {kill && (
-        <Confirm title={`Завершить «${kill.title}»?`} action="Завершить" busy={busy} onYes={() => doKill(kill)} onNo={() => setKill(null)}>
+        <Confirm title={`Завершить «${kill.title}»?`} action="Завершить" doing="Завершаю…" busy={busy} onYes={() => doKill(kill)} onNo={() => setKill(null)}>
           <small style={{overflowWrap:"anywhere"}}>{kill.path}</small>
           <p>Все процессы «{kill.title}» ({kill.count}) будут закрыты. Несохранённое в этой программе пропадёт.</p>
           <small>Загрузка или установка драйвера через эту программу может прерваться. Дождись завершения установки.</small>

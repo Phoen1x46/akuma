@@ -21,7 +21,7 @@ public static class TweakCatalog
         new("gamedvr-off", TweakCategory.Games, Risk.Low, false, WinVer.Both, Restart.None,
             "Фоновая запись Xbox Game Bar",
             "Выключает постоянную запись последних минут игры, которую Windows ведёт на случай «сохранить клип».",
-            "Видеокарта и диск не тратятся на запись в фоне — в тяжёлых сценах чуть больше FPS. Сама панель Win+G остаётся.",
+            "Видеокарта и диск не тратятся на запись в фоне — в тяжёлых сценах чуть больше FPS. Панель Win+G остаётся, но запись клипов через неё (Win+Alt+R) тоже выключится.",
             null,
             [Dword(@"HKCU\System\GameConfigStore", "GameDVR_Enabled", 0, 1),
              Dword($@"{Hkcu}\GameDVR", "AppCaptureEnabled", 0, null)]),
@@ -42,7 +42,7 @@ public static class TweakCatalog
                 Item: "SwapEffectUpgradeEnable")]),
 
         new("mouse-accel-off", TweakCategory.Games, Risk.Low, false, WinVer.Both, Restart.SignOut,
-            "Ускорение мыши",
+            "Мышь без ускорения",
             "Выключает «Повышенную точность указателя»: курсор больше не ускоряется от резкого движения.",
             "Одинаковое движение руки — всегда одинаковый поворот прицела. Важно для шутеров.",
             null,
@@ -74,8 +74,8 @@ public static class TweakCatalog
 
         new("update-reboot-off", TweakCategory.System, Risk.Low, false, WinVer.Both, Restart.None,
             "Перезагрузка после обновлений, пока ты в системе",
-            "Windows не перезагружает компьютер сама, пока ты вошёл в систему — только предлагает.",
-            "Обновление не оборвёт игру или загрузку ночью.",
+            "Просит Windows не перезагружать компьютер после установки обновлений по расписанию, пока ты вошёл в систему.",
+            "Меньше шансов, что обновление оборвёт игру или загрузку ночью. Срочные обновления Windows может поставить и так.",
             null,
             [Dword($@"{Policies}\WindowsUpdate\AU", "NoAutoRebootWithLoggedOnUsers", 1, null)]),
 
@@ -92,6 +92,7 @@ public static class TweakCatalog
             "Пропадают внезапные минутные всплески нагрузки на процессор и диск — частая причина рывков.",
             "Windows может не предложить переход на новую версию сама.",
             [new TaskAction(@"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser", false, true),
+             new TaskAction(@"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser Exp", false, true), // the name since Windows 11 25H2
              new TaskAction(@"\Microsoft\Windows\Customer Experience Improvement Program\Consolidator", false, true)]),
 
         // ── Приватность ──
@@ -132,6 +133,7 @@ public static class TweakCatalog
             null,
             [Dword($@"{Hkcu}\ContentDeliveryManager", "SilentInstalledAppsEnabled", 0, 1),
              Dword($@"{Hkcu}\ContentDeliveryManager", "SystemPaneSuggestionsEnabled", 0, 1),
+             Dword($@"{Hkcu}\ContentDeliveryManager", "SubscribedContent-338387Enabled", 0, 1), // the lock screen
              Dword($@"{Hkcu}\ContentDeliveryManager", "SubscribedContent-338388Enabled", 0, 1),
              Dword($@"{Hkcu}\ContentDeliveryManager", "SubscribedContent-338389Enabled", 0, 1)]),
 
@@ -199,7 +201,8 @@ public static class TweakCatalog
             "Выключает проверку драйверов в изолированной виртуальной машине.",
             "В части игр +5–10 % FPS, особенно на процессорах до 2020 года.",
             "Защита от вредоносных драйверов выключится; некоторые античиты требуют её включить.",
-            [Dword(@"HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0, 1)]),
+            // new Windows 11 PCs come with it on, older ones have no value: «По умолчанию» must not switch it on there
+            [Dword(@"HKLM\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity", "Enabled", 0, 1) with { AbsentIsDefault = true }]),
 
         new("cpu-mitigations-off", TweakCategory.System, Risk.High, true, WinVer.Both, Restart.Reboot,
             "Защита от уязвимостей процессора",
@@ -237,5 +240,8 @@ public static class TweakCatalog
 
     /// <summary>Твики для этой Windows: 10 или 11 (сборка ≥ 22000).</summary>
     public static IEnumerable<Tweak> For(int windowsMajor) =>
-        All.Where(t => t.Windows == WinVer.Both || (t.Windows == WinVer.Win11) == (windowsMajor >= 11));
+        All.Where(t => t.Windows == WinVer.Both || (t.Windows == WinVer.Win11) == (windowsMajor >= 11))
+            // Windows 10 never turns memory integrity on by itself: its default is no value at all
+            .Select(t => t.Id == "hvci-off" && windowsMajor < 11
+                ? t with { Actions = t.Actions.Select(a => a is RegistryAction r ? r with { Default = null } : a).ToList() } : t);
 }

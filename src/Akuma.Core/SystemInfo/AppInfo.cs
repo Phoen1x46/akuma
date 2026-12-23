@@ -10,10 +10,21 @@ public static class SystemInfoReader
 {
     public const string NoData = "нет данных";
 
-    private static readonly Lazy<AppInfo> Cached = new(ReadUncached);
+    private static readonly object Sync = new();
+    private static AppInfo? _cached;
 
-    /// <summary>Hardware does not change while Akuma runs, so WMI is asked once.</summary>
-    public static AppInfo Read() => Cached.Value;
+    /// <summary>
+    /// Hardware does not change while Akuma runs, so WMI is asked once — unless it could not answer: right after sign-in,
+    /// when Akuma starts with Windows, WMI may not be ready, and «нет данных» would stay until the next start.
+    /// </summary>
+    public static AppInfo Read()
+    {
+        lock (Sync)
+        {
+            if (_cached is { } c && c.Cpu != NoData && c.Gpu != NoData && c.Os != NoData && c.RamGb > 0) return c;
+            return _cached = ReadUncached();
+        }
+    }
 
     public static bool IsPhysicalCandidate(string name)
     {

@@ -1,6 +1,9 @@
 import type { DriversCheck, DriversList } from '../../bridge';
 import { day } from './day';
 
+/** NVIDIA writes «1.05 GB» */
+const size = (s: string) => s.replace('.', ',').replace('GB', 'ГБ').replace('MB', 'МБ');
+
 export function GpuCard({ gpu, nvidia, checked, admin, busy, launched, onInstall }: {
   gpu: DriversList['gpu']; nvidia: DriversCheck['nvidia']; checked: boolean; admin: boolean; busy: boolean;
   launched: boolean; onInstall: () => void;
@@ -28,7 +31,7 @@ export function GpuCard({ gpu, nvidia, checked, admin, busy, launched, onInstall
       ) : latest && nvidia?.newer ? (
         <div className="drv-gpu-new">
           <p className="drv-gpu-say">
-            Есть {latest.version} от {day(latest.date)}{latest.size ? `, ${latest.size}` : ''}
+            Есть {latest.version}{latest.date ? ` от ${day(latest.date)}` : ''}{latest.size ? `, ${size(latest.size)}` : ''}
           </p>
           {launched ? (
             <span className="drv-launched">Установщик NVIDIA запущен — следуй его шагам</span>

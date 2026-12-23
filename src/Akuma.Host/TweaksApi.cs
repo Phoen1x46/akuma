@@ -28,10 +28,13 @@ internal static class Changes
     };
 
     /// <summary>Runs off the UI thread, one at a time.</summary>
-    public static async Task<JsonElement> Serial<T>(Func<T> work)
+    public static async Task<JsonElement> Serial<T>(Func<T> work) => JsonSerializer.SerializeToElement(await Alone(work), Json);
+
+    /// <summary>One step of a longer job that needs the PC to itself; between its steps other changes may run.</summary>
+    public static async Task<T> Alone<T>(Func<T> work)
     {
         await Gate.WaitAsync();
-        try { return JsonSerializer.SerializeToElement(await Task.Run(work), Json); }
+        try { return await Task.Run(work); }
         catch (Exception ex) { ErrorLog.Write(ex); throw new InvalidOperationException(Say(ex), ex); }
         finally
         {
@@ -96,7 +99,8 @@ internal static class TweaksApi
         static Task<JsonElement> Serial<T>(Func<T> work) => Changes.Serial(work);
         static string Say(Exception ex) => Changes.Say(ex);
 
-        router.Register("tweaks.list", () => Serial(() =>
+        // only reads: must not wait for a change in progress (a driver being installed), or the page stays empty
+        router.Register("tweaks.list", () => Changes.Read(() =>
             new TweaksList(admin, windows, journal.BrokenFile is not null, catalog.Values.Select(View).ToList())));
 
         router.Register<IdParams, JsonElement>("tweaks.apply", p => Serial(() =>

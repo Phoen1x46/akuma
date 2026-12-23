@@ -3,6 +3,7 @@ import { invoke, type ManyResult, type TweakCategory, type TweakView, type Tweak
 import { ExpertGate } from '../components/ExpertGate';
 import { PageHeader } from '../components/PageHeader';
 import { stamp } from '../components/Stamp';
+import { Confirm } from './clean/common';
 import './tweaks.css';
 
 const CATEGORIES: { id: TweakCategory | ''; label: string }[] = [
@@ -21,9 +22,10 @@ const RISK = {
 } as const;
 
 const STATE: Record<TweakView['state'], string> = {
-  applied: 'Включено',
-  partial: 'Частично',
-  notApplied: 'Не включено',
+  // about the tweak, not the feature in its title: «Целостность памяти — не включено» would read as an unprotected PC
+  applied: 'Твик применён',
+  partial: 'Твик применён частично',
+  notApplied: 'Твик не применён',
   unavailable: 'Недоступно на этом ПК',
 };
 
@@ -43,12 +45,31 @@ export function TweaksPage({graphics}: {graphics?: {gpu:string; error:string|nul
   const [confirm, setConfirm] = useState<{ ids: string[]; point: string } | null>(null);
   const [expertOpen, setExpertOpen] = useState(false);
   const [restart, setRestart] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    invoke<TweaksList>('tweaks.list').then(setList).catch(() => stamp({ kanji: '誤', title: 'Не удалось прочитать твики' }));
+    invoke<TweaksList>('tweaks.list').then(setList).catch(() => setFailed(true));
   }, []);
 
-  if (!list) return <div className="tweaks" />;
+  const header = graphics ? <PageHeader title="Графика" kanji="画" kicker={graphics.gpu}>
+    <p className="lead" data-testid="nv-missing">
+      {/(radeon|amd|intel)/i.test(graphics.gpu) ? '' : (graphics.error || 'Видеокарта NVIDIA не найдена') + '. '}
+      Настройки Windows действуют на все игры. Меняй по одной и сравнивай результаты в «Играх».
+      Лимит FPS можно задать в меню самой игры.
+    </p>
+  </PageHeader> : <PageHeader title="Оптимизация" kanji="力" kicker="Сила без жертв">
+    <p className="lead">
+      Только твики с <em>настоящим эффектом</em> — без мифов. Перед каждым изменением Akuma запоминает, как было,
+      и любой твик можно откатить.
+    </p>
+  </PageHeader>;
+
+  if (!list) return (
+    <div className="tweaks">
+      {header}
+      <p className="cl-loading">{failed ? 'Не удалось прочитать твики. Открой вкладку ещё раз.' : 'Читаю настройки Windows…'}</p>
+    </div>
+  );
 
   const replace = (views: TweakView[]) => {
     setList(l => l && { ...l, tweaks: l.tweaks.map(t => views.find(v => v.id === t.id) ?? t) });
@@ -90,6 +111,7 @@ export function TweaksPage({graphics}: {graphics?: {gpu:string; error:string|nul
     setBusy(true);
     try {
       replace([await invoke<TweakView>(`tweaks.${what}`, { id: t.id })]);
+      pick(t.id, false); // done: nothing left to choose it for
     } catch (e) {
       fail(e);
     } finally {
@@ -120,18 +142,7 @@ export function TweaksPage({graphics}: {graphics?: {gpu:string; error:string|nul
 
   return (
     <div className="tweaks">
-      {graphics ? <PageHeader title="Графика" kanji="画" kicker={graphics.gpu}>
-        <p className="lead" data-testid="nv-missing">
-          {/(radeon|amd|intel)/i.test(graphics.gpu) ? '' : (graphics.error || 'Видеокарта NVIDIA не найдена') + '. '}
-          Настройки Windows действуют на все игры. Меняй по одной и сравнивай результаты в «Играх».
-          Лимит FPS можно задать в меню самой игры.
-        </p>
-      </PageHeader> : <PageHeader title="Оптимизация" kanji="力" kicker="Сила без жертв">
-        <p className="lead">
-          Только твики с <em>настоящим эффектом</em> — без мифов. Перед каждым изменением Akuma запоминает, как было,
-          и любой твик можно откатить.
-        </p>
-      </PageHeader>}
+      {header}
 
       {!list.admin && (
         <div className="tw-note chamfer" data-stagger>
@@ -167,7 +178,7 @@ export function TweaksPage({graphics}: {graphics?: {gpu:string; error:string|nul
             </button>
           ))}
         </div>
-        <span className="tw-count">Включено {on} из {available.length}</span>
+        <span className="tw-count">Применено {on} из {available.length}</span>
       </div>}
 
       {starters.length > 0 && (
@@ -206,24 +217,15 @@ export function TweaksPage({graphics}: {graphics?: {gpu:string; error:string|nul
       )}
 
       {confirm && (
-        <div className="tw-dialog-back" role="presentation">
-          <div className="tw-dialog card chamfer-lg" role="dialog" aria-modal="true" aria-labelledby="tw-dialog-title" data-testid="tweak-confirm">
-            <h3 className="card-title" id="tw-dialog-title">Точку восстановления создать не удалось</h3>
-            <p>
-              {confirm.point === 'disabled'
-                ? 'В Windows выключена «Защита системы». Включить её можно в «Панель управления → Восстановление → Настройка восстановления системы».'
-                : 'Windows не ответила на просьбу создать точку. Подробности — в error.log.'}
-            </p>
-            <p>Применить без неё? Откатить твики всё равно можно — Akuma запомнила, как было.</p>
-            <div className="tw-dialog-actions">
-              <button type="button" className="btn btn-crimson chamfer" disabled={busy}
-                onClick={() => { const ids = confirm.ids; setConfirm(null); void runMany(ids, true); }}>
-                Применить без точки
-              </button>
-              <button type="button" className="btn btn-ghost chamfer" onClick={() => setConfirm(null)}>Отмена</button>
-            </div>
-          </div>
-        </div>
+        <Confirm title="Точку восстановления создать не удалось" action="Применить без точки" busy={busy} note={null} testId="tweak-confirm"
+          onYes={() => { const ids = confirm.ids; setConfirm(null); void runMany(ids, true); }} onNo={() => setConfirm(null)}>
+          <p>
+            {confirm.point === 'disabled'
+              ? 'В Windows выключена «Защита системы». Включить её можно в «Панель управления → Восстановление → Настройка восстановления системы».'
+              : 'Windows не ответила на просьбу создать точку. Подробности — в error.log.'}
+          </p>
+          <p>Применить без неё? Откатить твики всё равно можно — Akuma запомнила, как было.</p>
+        </Confirm>
       )}
     </div>
   );

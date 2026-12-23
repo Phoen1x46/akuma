@@ -84,6 +84,8 @@ internal static class NvidiaApi
     static uint[] Ids(NvidiaProfiles p, IdsParams q) =>
         q.Key is { } key ? p.IdsOf(key) : q.Id is { } id ? [id] : throw new InvalidOperationException("Не указана настройка");
 
+    static IReadOnlyList<(string Game, string Exe, string? Path)> Played() => new SessionStore(Path.Combine(Changes.Folder, "sessions")).Games();
+
     public static void Register(BridgeRouter router)
     {
         router.Register("nvidia.status", () => Changes.Read(() =>
@@ -94,8 +96,8 @@ internal static class NvidiaApi
 
         router.Register("nvidia.games", () => Changes.Read(() =>
         {
-            var games = new SessionStore(Path.Combine(Changes.Folder, "sessions")).Games();
-            return With((d, _) => games.Select(g => new GameView(g.Game, g.Exe, d.FindByExe(g.Exe))).ToList());
+            var games = Played();
+            return With((_, p) => games.Select(g => new GameView(g.Game, g.Exe, p.ProfileOf(g.Exe, g.Path))).ToList());
         }));
 
         router.Register<TextParams, JsonElement>("nvidia.search", q => Changes.Read(() => With((d, _) =>
@@ -142,7 +144,8 @@ internal static class NvidiaApi
             if (exe.Length == 0 || Path.GetFileName(exe) != exe || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Нужно имя exe-файла игры");
             string game = string.IsNullOrWhiteSpace(q.Game) ? Path.GetFileNameWithoutExtension(exe) : q.Game.Trim();
-            return Change((d, p) => View(d, p, p.CreateGameProfile(game, exe)));
+            string? path = Played().FirstOrDefault(g => g.Exe.Equals(exe, StringComparison.OrdinalIgnoreCase)).Path;
+            return Change((d, p) => View(d, p, p.CreateGameProfile(game, exe, path)));
         }));
 
         router.Register("nvidia.restoreBackup", () => Changes.Serial(() => Change((d, p) =>

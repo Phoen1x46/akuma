@@ -15,7 +15,8 @@ public sealed class NvmlGpuSource : IGpuSource
 
     private const string Lib = "nvml.dll";
     private IntPtr _device;
-    private bool _failed, _initialized;
+    private bool _initialized;
+    private long _retryAt; // Environment.TickCount64
 
     static NvmlGpuSource()
     {
@@ -58,7 +59,8 @@ public sealed class NvmlGpuSource : IGpuSource
 
         if (load is null && temp is null && clock is null && power is null && vramTotal is null && fan is null)
         {
-            _device = IntPtr.Zero;
+            // the driver was reset or updated: the old handle and the old session are both useless
+            (_device, _initialized) = (IntPtr.Zero, false);
             return null;
         }
         return new GpuSnapshot(gpuName, load, temp, clock, power, vramUsed, vramTotal, reasons, fan);
@@ -67,15 +69,15 @@ public sealed class NvmlGpuSource : IGpuSource
     private bool EnsureDevice()
     {
         if (_device != IntPtr.Zero) return true;
-        if (_failed) return false;
+        if (Environment.TickCount64 < _retryAt) return false;
         try
         {
             if (!_initialized) _initialized = nvmlInit_v2() == 0;
             if (_initialized && nvmlDeviceGetHandleByIndex_v2(0, out _device) == 0) return true;
         }
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException) { }
-        _failed = true; // no NVIDIA GPU or driver: stop trying, the Windows counters take over
-        _device = IntPtr.Zero;
+        _retryAt = Environment.TickCount64 + 30_000; // a driver being installed comes back, and Akuma sits in the tray for days
+        (_device, _initialized) = (IntPtr.Zero, false); // meanwhile the Windows counters take over
         return false;
     }
 

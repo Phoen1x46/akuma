@@ -30,11 +30,11 @@ test('lists ordinary tweaks, experts stay behind the gate', async ({ page }) => 
 test('apply then revert', async ({ page }) => {
   await openTweaks(page);
   const card = tweak(page, 'ad-id-off');
-  await expect(card.getByTestId('tweak-state')).toHaveText('Не включено');
+  await expect(card.getByTestId('tweak-state')).toHaveText('Твик не применён');
   await card.getByRole('button', { name: 'Применить' }).click();
-  await expect(card.getByTestId('tweak-state')).toHaveText('Включено');
+  await expect(card.getByTestId('tweak-state')).toHaveText('Твик применён');
   await card.getByRole('button', { name: 'Откатить' }).click();
-  await expect(card.getByTestId('tweak-state')).toHaveText('Не включено');
+  await expect(card.getByTestId('tweak-state')).toHaveText('Твик не применён');
   await expect(card.getByRole('button', { name: 'Откатить' })).toHaveCount(0);
 });
 
@@ -61,8 +61,8 @@ test('batch apply makes a restore point first', async ({ page }) => {
   await tweak(page, 'tailored-off').getByRole('checkbox').check();
   await page.getByTestId('tweak-batch').getByRole('button', { name: 'Применить выбранные (2)' }).click();
   await expect(page.getByTestId('toast').first()).toContainText('Точка восстановления создана');
-  await expect(tweak(page, 'ad-id-off').getByTestId('tweak-state')).toHaveText('Включено');
-  await expect(tweak(page, 'tailored-off').getByTestId('tweak-state')).toHaveText('Включено');
+  await expect(tweak(page, 'ad-id-off').getByTestId('tweak-state')).toHaveText('Твик применён');
+  await expect(tweak(page, 'tailored-off').getByTestId('tweak-state')).toHaveText('Твик применён');
   await expect(page.getByTestId('tweak-batch')).toHaveCount(0);
 });
 
@@ -77,7 +77,7 @@ test('no restore point: asks, cancel changes nothing', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Отмена' }).click();
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate(() => window.__AKUMA_MOCK_CALLS__?.['tweaks.applyMany'])).toBe(1);
-  await expect(tweak(page, 'ad-id-off').getByTestId('tweak-state')).toHaveText('Не включено');
+  await expect(tweak(page, 'ad-id-off').getByTestId('tweak-state')).toHaveText('Твик не применён');
 });
 
 test('no restore point: apply without it', async ({ page }) => {
@@ -86,7 +86,7 @@ test('no restore point: apply without it', async ({ page }) => {
   await tweak(page, 'ad-id-off').getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Применить выбранные (1)' }).click();
   await page.getByTestId('tweak-confirm').getByRole('button', { name: 'Применить без точки' }).click();
-  await expect(tweak(page, 'ad-id-off').getByTestId('tweak-state')).toHaveText('Включено');
+  await expect(tweak(page, 'ad-id-off').getByTestId('tweak-state')).toHaveText('Твик применён');
 });
 
 test('expert gate opens only after the risks are accepted', async ({ page }) => {
@@ -101,7 +101,7 @@ test('expert gate opens only after the risks are accepted', async ({ page }) => 
   // an expert tweak goes through the restore point
   await tweak(page, 'sysmain-off').getByRole('button', { name: 'Применить' }).click();
   await expect(page.getByTestId('toast').first()).toContainText('Точка восстановления создана');
-  await expect(tweak(page, 'sysmain-off').getByTestId('tweak-state')).toHaveText('Включено');
+  await expect(tweak(page, 'sysmain-off').getByTestId('tweak-state')).toHaveText('Твик применён');
 });
 
 test('reboot tweak shows the restart strip', async ({ page }) => {
@@ -115,7 +115,7 @@ test('reset to default is offered only when not at default', async ({ page }) =>
   await openTweaks(page);
   const sticky = tweak(page, 'sticky-keys-off');
   await sticky.getByRole('button', { name: 'По умолчанию' }).click();
-  await expect(sticky.getByTestId('tweak-state')).toHaveText('Не включено');
+  await expect(sticky.getByTestId('tweak-state')).toHaveText('Твик не применён');
   await expect(sticky.getByRole('button', { name: 'По умолчанию' })).toHaveCount(0);
   await expect(tweak(page, 'tailored-off').getByRole('button', { name: 'По умолчанию' })).toHaveCount(0);
 });
@@ -124,7 +124,7 @@ test('reduced motion: the tab still works', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('akuma.reducedMotion', '1'));
   await openTweaks(page);
   await tweak(page, 'ad-id-off').getByRole('button', { name: 'Применить' }).click();
-  await expect(tweak(page, 'ad-id-off').getByTestId('tweak-state')).toHaveText('Включено');
+  await expect(tweak(page, 'ad-id-off').getByTestId('tweak-state')).toHaveText('Твик применён');
 });
 
 test('after a failed revert the card shows the real state', async ({ page }) => {
@@ -132,10 +132,10 @@ test('after a failed revert the card shows the real state', async ({ page }) => 
   await openTweaks(page);
   const card = tweak(page, 'ad-id-off');
   await card.getByRole('button', { name: 'Применить' }).click();
-  await expect(card.getByTestId('tweak-state')).toHaveText('Включено');
+  await expect(card.getByTestId('tweak-state')).toHaveText('Твик применён');
   await card.getByRole('button', { name: 'Откатить' }).click();
   await expect(page.getByTestId('toast').first()).toContainText('Не все настройки удалось вернуть');
-  await expect(card.getByTestId('tweak-state')).toHaveText('Частично');
+  await expect(card.getByTestId('tweak-state')).toHaveText('Твик применён частично');
 });
 
 test('revert or reset of a restart tweak also shows the restart strip', async ({ page }) => {
@@ -150,7 +150,7 @@ test('network bandwidth limit is optional and reversible', async ({page}) => {
   const card=tweak(page,'delivery-background');
   await expect(card).toContainText('20 %');
   await card.getByRole('button',{name:'Применить'}).click();
-  await expect(card.getByTestId('tweak-state')).toHaveText('Включено');
+  await expect(card.getByTestId('tweak-state')).toHaveText('Твик применён');
   await card.getByRole('button',{name:'Откатить'}).click();
-  await expect(card.getByTestId('tweak-state')).toHaveText('Не включено');
+  await expect(card.getByTestId('tweak-state')).toHaveText('Твик не применён');
 });

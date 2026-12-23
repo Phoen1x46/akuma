@@ -5,10 +5,11 @@ import { formatNumber } from './Stat';
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** «8 дек, 18:36» */
+/** «8 дек, 18:36»; the year only when it is another one */
 export function formatDate(iso: string): string {
   const d = new Date(iso);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const year = d.getFullYear() === new Date().getFullYear() ? '' : ` ${d.getFullYear()}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${year}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /** «1 ч 14 мин», «38 мин», «45 с» */

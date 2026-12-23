@@ -57,11 +57,12 @@ internal static class BackgroundApi
         StartupItem View(StartupEntry e) =>
             StartupItems.View(e, engine.Status(StartupItems.ToTweak(e)), Publisher(CommandLine.ExePath(e.Command)));
 
-        StartupEntry FindStartup(string id)
+        // giving back what Akuma itself turned off is allowed even for a program protected since then
+        StartupEntry FindStartup(string id, bool giveBack = false)
         {
             var e = WindowsStartup.Read().FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidOperationException("Этого элемента автозагрузки больше нет");
-            if (StartupItems.IsProtected(e)) throw new InvalidOperationException("Akuma не трогает защищённые программы");
+            if (StartupItems.IsProtected(e) && !(giveBack && journal.Get(StartupItems.ToTweak(e).Id) is not null)) throw new InvalidOperationException("Akuma не трогает защищённые программы");
             return e;
         }
 
@@ -75,7 +76,7 @@ internal static class BackgroundApi
         }));
         router.Register<IdParams, JsonElement>("startup.enable", p => Changes.Serial(() =>
         {
-            var e = FindStartup(p.Id);
+            var e = FindStartup(p.Id, giveBack: true);
             startupCache = null;
             engine.Restore(StartupItems.ToTweak(e));
             return View(e);
@@ -93,11 +94,11 @@ internal static class BackgroundApi
                 ThirdPartyServices.IsProtected(e), engine.Status(t).CanRevert);
         }
 
-        ServiceEntry FindService(string name)
+        ServiceEntry FindService(string name, bool giveBack = false)
         {
             var e = ThirdPartyServices.Read().FirstOrDefault(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidOperationException("Этой службы больше нет");
-            if (ThirdPartyServices.IsProtected(e)) throw new InvalidOperationException("Akuma не трогает защищённые программы");
+            if (ThirdPartyServices.IsProtected(e) && !(giveBack && journal.Get(ThirdPartyServices.ToTweak(e).Id) is not null)) throw new InvalidOperationException("Akuma не трогает защищённые программы");
             if (!ThirdPartyServices.IsThirdParty(e.ImagePath, windowsDir) || ThirdPartyServices.IsMicrosoft(e.Publisher)) throw new InvalidOperationException("Службы Windows меняются на вкладке «Оптимизация»");
             return e;
         }
@@ -114,7 +115,7 @@ internal static class BackgroundApi
         }));
         router.Register<NameParams, JsonElement>("services.restore", p => Changes.Serial(() =>
         {
-            var e = FindService(p.Name);
+            var e = FindService(p.Name, giveBack: true);
             engine.Restore(ThirdPartyServices.ToTweak(e));
             return ServiceView(e);
         }));
@@ -151,12 +152,20 @@ internal static class BackgroundApi
                 var top = ProcessGroups.Top(prev.Samples, now, (at - prev.At).TotalMilliseconds, Environment.ProcessorCount,
                     Environment.ProcessId, windowsDir);
                 last = (now, at);
-                var startup = StartupByExe();
-                var inRitual = ritual.State.Programs.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                return top.Select(g => new ProcessItem(g.Name, g.Title, Publisher(g.Path), g.Count, g.MemoryBytes, g.Cpu, g.Protected, g.Windows,
-                    g.Path, inRitual.Contains(g.Name), g.Path is not null && startup.TryGetValue(g.Path, out var id) ? id : null, g.Estimated)).ToList();
+                return Items(top);
             }
         }));
+        // one program by name, however little memory it takes: the list above holds only the 15 largest
+        router.Register<NameParams, JsonElement>("processes.find", p => Changes.Read(() =>
+            Items(ProcessGroups.Top([], ProcessGroups.Snapshot(), 0, Environment.ProcessorCount, Environment.ProcessId, windowsDir, int.MaxValue)
+                .Where(g => g.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)).ToList()).FirstOrDefault()));
+        List<ProcessItem> Items(IReadOnlyList<ProcessGroup> groups)
+        {
+            var startup = StartupByExe();
+            var inRitual = ritual.State.Programs.Select(p => p.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return groups.Select(g => new ProcessItem(g.Name, g.Title, Publisher(g.Path), g.Count, g.MemoryBytes, g.Cpu, g.Protected, g.Windows,
+                g.Path, inRitual.Contains(g.Name), g.Path is not null && startup.TryGetValue(g.Path, out var id) ? id : null, g.Estimated)).ToList();
+        }
         router.Register<ProgramParams, JsonElement>("processes.kill", p => Changes.Serial(() =>
         {
             DriversApi.RequireIdleInstaller();

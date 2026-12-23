@@ -145,4 +145,84 @@ public sealed class RecorderFlowTests : IDisposable
         Assert.InRange((r!.Start - t0).TotalSeconds, 5, 5.1);
         Assert.InRange(r.Gpu.Count(g => g is not null), r.Fps.Count - 2, r.Fps.Count);
     }
+
+    [Fact]
+    public async Task A_reused_swapchain_address_keeps_the_whole_match()
+    {
+        // full screen → window → full screen → window: Windows gives the closed chain's address to the new one
+        var r = await Flow(new FakeFeed(this, FeedResult.Ended, ("0xA", 4000, 10), ("0xB", 4000, 10), ("0xA", 4000, 10), ("0xB", 4000, 10)))
+            .RecordAsync(1, "G", "g.exe", CancellationToken.None);
+        Assert.InRange(r!.Summary.Seconds, 158, 161);
+    }
+
+    [Fact]
+    public async Task A_clock_set_back_during_a_match_changes_nothing()
+    {
+        var t0 = _clock;
+        var flow = new RecorderFlow(new FakeFeed(this, FeedResult.Ended, ("0x1", 9000, 10)), Sensor, _store,
+            () => _clock - t0 > TimeSpan.FromSeconds(30) ? _clock.AddHours(-1) : _clock, "RTX", elapsed: () => _clock - t0);
+        var live = 0;
+        flow.Live += _ => live++;
+        var r = await flow.RecordAsync(1, "G", "g.exe", CancellationToken.None);
+        Assert.InRange(live, 88, 90);
+        Assert.InRange(r!.Gpu.Count(g => g is not null), 88, 90);
+        Assert.Equal(90, r.Summary.Seconds, 0);
+    }
+
+    [Fact]
+    public async Task A_match_the_disk_refused_is_saved_later()
+    {
+        File.WriteAllText(_dir, "a file where the folder must be");
+        var flow = Flow(new FakeFeed(this, FeedResult.Ended, ("0x1", 7000, 10)));
+        Assert.Null(await flow.RecordAsync(1, "Dota 2", "dota2.exe", CancellationToken.None));
+        Assert.Equal(1, flow.Unsaved);
+        Assert.Empty(flow.SaveAgain());
+        File.Delete(_dir);
+        Assert.Equal("Dota 2", Assert.Single(flow.SaveAgain()).Game);
+        Assert.Equal(0, flow.Unsaved);
+        Assert.Single(_store.List());
+    }
+
+    [Fact]
+    public async Task A_blink_of_the_focus_does_not_stretch_the_match()
+    {
+        // every 10 s a notification takes the focus for 0.2 s
+        var t0 = _clock;
+        var flow = new RecorderFlow(new FakeFeed(this, FeedResult.Ended, ("0x1", 12_000, 10)), Sensor, _store, () => _clock, "RTX",
+            inFront: () => (_clock - t0).TotalSeconds % 10 > 0.2);
+        var r = await flow.RecordAsync(1, "G", "g.exe", CancellationToken.None);
+        Assert.InRange(r!.Summary.Seconds, 119, 121);
+        Assert.InRange((r.End - r.Start).TotalSeconds, 119, 121);
+    }
+
+    [Fact]
+    public async Task Live_numbers_follow_the_chain_on_screen()
+    {
+        // after a change of resolution the old chain is longer, but the game now draws 60 FPS into the new one
+        var flow = Flow(new FakeFeed(this, FeedResult.Ended, ("0xA", 20_000, 5), ("0xB", 600, 1000.0 / 60)));
+        var live = new List<LiveStatus>();
+        flow.Live += live.Add;
+        await flow.RecordAsync(1, "G", "g.exe", CancellationToken.None);
+        Assert.InRange(live[^1].Fps, 59, 61);
+    }
+
+    [Fact]
+    public async Task Live_low_ignores_the_pause()
+    {
+        // a minute behind other windows, then the game again
+        var t0 = _clock;
+        var flow = new RecorderFlow(new FakeFeed(this, FeedResult.Ended, ("0x1", 6000, 10), ("0x1", 600, 100), ("0x1", 1000, 10)), Sensor, _store,
+            () => _clock, "RTX", inFront: () => (_clock - t0).TotalSeconds is < 60 or > 120.05);
+        var live = new List<LiveStatus>();
+        flow.Live += live.Add;
+        await flow.RecordAsync(1, "G", "g.exe", CancellationToken.None);
+        Assert.InRange(live[^1].Low1Fps, 95, 105);
+    }
+
+    [Fact]
+    public async Task The_path_of_the_game_is_kept_with_the_match()
+    {
+        await Flow(new FakeFeed(this, FeedResult.Ended, ("0x1", 7000, 10))).RecordAsync(1, "NFS", "nfs.exe", CancellationToken.None, @"D:\Games\NFS\nfs.exe");
+        Assert.Equal(("NFS", "nfs.exe", @"D:\Games\NFS\nfs.exe"), Assert.Single(_store.Games()));
+    }
 }

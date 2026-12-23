@@ -13,11 +13,13 @@ public sealed record Dip(double AtS, double Seconds, double FromFps, double ToFp
 /// <param name="System">часть Windows (Защитник, svchost…): закрывать не нужно.</param>
 public sealed record Culprit(string Name, double AvgCpuPct, double PeakCpuPct, bool Protected, bool System = false);
 
+/// <param name="ExePath">where the game's exe lies: NVIDIA tells games with the same exe name apart by it; null in matches before 23.12.2026</param>
 public sealed record SessionRecord(
     string Id, string Game, string Exe, DateTimeOffset Start, DateTimeOffset End, string Source,
     FrameSummary Summary, IReadOnlyList<double?> Fps, IReadOnlyList<double?> WorstMs, double StepS,
     IReadOnlyList<double?> Cpu, IReadOnlyList<double?> Gpu, IReadOnlyList<double?> GpuTemp,
-    IReadOnlyList<Dip> Dips, IReadOnlyList<Culprit> Culprits, IReadOnlyList<string> Advice, string? GpuName);
+    IReadOnlyList<Dip> Dips, IReadOnlyList<Culprit> Culprits, IReadOnlyList<string> Advice, string? GpuName,
+    string? ExePath = null);
 
 public static class SessionAnalyzer
 {
@@ -27,9 +29,10 @@ public static class SessionAnalyzer
     public static SessionRecord Analyze(string game, string exe, DateTimeOffset start,
         IReadOnlyList<Frame> frames, IReadOnlyList<SensorSample> sensors, string? gpuName)
     {
-        var summary = FrameMath.Summarize(frames);
         var seconds = FrameMath.Buckets(frames);
-        var dips = FindDips(seconds, frames, sensors);
+        var held = FrameMath.Held(seconds);
+        var summary = FrameMath.Summarize(frames, held);
+        var dips = FindDips(seconds, frames, sensors, held);
         int step = Math.Max(1, (int)Math.Ceiling(seconds.Count / (double)MaxPoints));
         int points = (seconds.Count + step - 1) / step;
         var end = start.AddSeconds(frames.Sum(f => Math.Max(0, f.FrameMs)) / 1000);
@@ -48,7 +51,8 @@ public static class SessionAnalyzer
     /// Просадка — секунда, где FPS ниже 70 % медианы предыдущих 30 с (нужно ≥ 10 с истории) и упал хотя бы на 15.
     /// Соседние такие секунды сливаются. Секунды без кадров — не просадка.
     /// </summary>
-    public static IReadOnlyList<Dip> FindDips(IReadOnlyList<SecondBucket> seconds, IReadOnlyList<Frame> frames, IReadOnlyList<SensorSample> sensors)
+    public static IReadOnlyList<Dip> FindDips(IReadOnlyList<SecondBucket> seconds, IReadOnlyList<Frame> frames, IReadOnlyList<SensorSample> sensors,
+        bool[]? held = null)
     {
         var starts = new double[frames.Count];
         double t = 0;
@@ -58,20 +62,21 @@ public static class SessionAnalyzer
         for (int i = 0; i < seconds.Count; i++)
         {
             if (seconds[i].Fps is not double fps) continue;
-            var history = seconds.Skip(Math.Max(0, i - HistoryS)).Take(Math.Min(i, HistoryS))
-                .Where(b => b.Fps is not null).Select(b => b.Fps!.Value).ToList();
-            if (history.Count < MinHistoryS) continue;
-            double from = Median(history);
-            if (!IsDip(fps, from)) continue;
+            if (Before(i) is not double from || !IsDip(fps, from)) continue;
 
             int j = i;
             double to = fps;
-            while (j + 1 < seconds.Count && seconds[j + 1].Fps is double next && IsDip(next, from)) { j++; to = Math.Min(to, next); }
+            // each second is measured against its own past: a menu at 240 FPS before a match at 140 is not one dip as long as the match
+            while (j + 1 < seconds.Count && seconds[j + 1].Fps is double next && IsDip(next, from) && Before(j + 1) is double past && IsDip(next, past))
+            {
+                j++;
+                to = Math.Min(to, next);
+            }
 
             double at = seconds[i].Second, length = j - i + 1;
             int lo = LowerBound(starts, at * 1000), hi = LowerBound(starts, (at + length) * 1000);
             var inDip = frames.Skip(lo).Take(hi - lo).Where(f => f.FrameMs <= FrameMath.PauseMs).ToList();
-            double cpuShare = inDip.Count == 0 ? 0 : inDip.Count(FrameMath.CpuBound) / (double)inDip.Count;
+            double cpuShare = inDip.Count == 0 || held?[i] == true ? 0 : inDip.Count(FrameMath.CpuBound) / (double)inDip.Count;
             double gpuShare = inDip.Count == 0 ? 0 : inDip.Count(FrameMath.GpuBound) / (double)inDip.Count;
             var window = sensors.Where(s => s.T >= at - 1 && s.T <= at + length + 1).ToList();
             var (cause, culprit) = CauseOf(window, cpuShare, gpuShare);
@@ -80,6 +85,14 @@ public static class SessionAnalyzer
             i = j;
         }
         return dips;
+
+        // the median FPS of the 30 s before second i; null when there is too little to compare with
+        double? Before(int i)
+        {
+            var history = new List<double>(HistoryS);
+            for (int k = Math.Max(0, i - HistoryS); k < i; k++) if (seconds[k].Fps is double v) history.Add(v);
+            return history.Count < MinHistoryS ? null : Median(history);
+        }
     }
 
     /// <summary>Причина просадки по сенсорам рядом с ней; первое совпадение по порядку важности.</summary>

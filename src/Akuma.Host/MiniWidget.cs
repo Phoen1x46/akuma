@@ -88,6 +88,9 @@ internal sealed class MiniWidget : Form
         Size = new Size(LogicalToDeviceUnits(300), LogicalToDeviceUnits(96));
         Location = OnScreen(_savedAt) ?? DefaultSpot();
         _savedAt = Location;
+        // the scale of the monitor it stands on is known only now, once the window exists there
+        _ = Handle;
+        Size = new Size(LogicalToDeviceUnits(300), LogicalToDeviceUnits(96));
         ApplyShape();
         Show();
         _timer.Start();

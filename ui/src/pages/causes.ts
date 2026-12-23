@@ -33,6 +33,6 @@ export function causeOf(code: string): Cause {
 export function dipText(cause: string, culprit: string | null, seenIn?: { dips: number; total: number }): string {
   const c = causeOf(cause);
   if (!((cause === 'background' || cause === 'windows') && culprit)) return c.what;
-  const count = seenIn && seenIn.total > 1 ? ` (в ${seenIn.dips} из ${seenIn.total} просадок)` : '';
+  const count = seenIn && seenIn.total > 1 ? ` (в ${seenIn.dips} из ${seenIn.total} ${seenIn.total % 10 === 1 && seenIn.total % 100 !== 11 ? 'просадки' : 'просадок'})` : '';
   return `в это время процессор нагружал ${culprit}${count} — влияние на FPS не подтверждено`;
 }

@@ -15,7 +15,7 @@ export function SessionControls({session}: {session:SessionRecord}) {
   const limit = profile?.friendly.find(item => item.key === 'frl');
   const target = Math.max(30, Math.floor(session.summary.low1Fps / 5) * 5);
   function show(p:NvidiaProfile) {
-    if (p.isGlobal || !p.apps.some(a => a.toLowerCase() === exe)) throw Error('Профиль не соответствует игре. Проверь список приложений в разделе NVIDIA.');
+    if (p.isGlobal || !p.apps.some(a => a.toLowerCase().split(/[\\/]/).pop() === exe)) throw Error('Профиль не соответствует игре. Проверь список приложений в разделе NVIDIA.');
     setProfile(p); setCreate(false);
     setChoice(p.friendly.find(item => item.key === 'frl')?.current ?? -1);
   }

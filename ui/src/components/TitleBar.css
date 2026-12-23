@@ -15,6 +15,13 @@
   .titlebar { gap: 6px; }
   .titlebar .pill { padding-inline: 9px; }
 }
+/* the smallest window: the buttons on the right must stay inside it */
+@media (max-width: 1000px) {
+  .titlebar .pill { padding-inline: 6px; font-size: 12px; }
+  .tabs { gap: 2px; }
+  .brand-kanji { display: none; }
+  .winbtns button { width: 34px; }
+}
 .titlebar::after {
   content: '';
   position: absolute;
@@ -98,7 +105,8 @@
 
 .title-right { display: flex; align-items: center; }
 
-/* recording: a chip hanging under the title bar, so the tabs never shift */
+/* recording: a chip hanging under the title bar, so the tabs never shift; the page makes room for it, or it would cover its buttons */
+.app:has(.rec-badge) .main { padding-top: 50px; }
 .rec-badge {
   position: absolute;
   top: calc(100% + 8px);

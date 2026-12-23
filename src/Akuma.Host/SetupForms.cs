@@ -11,7 +11,8 @@ internal static class SetupFlow
 {
     static readonly string DataDir = DataFolder.Root;
     // everything Akuma kept: this user's data, the 0.9.x folder, the NVIDIA download and the protection list
-    static string[] DataDirs => [DataFolder.Root, DataFolder.Old, Path.Combine(DataFolder.Shared, "downloads"), Path.Combine(DataFolder.Shared, "guard")];
+    // (the 0.9.x folder is removed separately: see RemoveOldData)
+    static string[] DataDirs => [DataFolder.Root, Path.Combine(DataFolder.Shared, "downloads"), Path.Combine(DataFolder.Shared, "guard"), Path.Combine(DataFolder.Shared, "bin")];
 
     static string VersionText(Version v) => $"{v.Major}.{v.Minor}.{v.Build}";
     static Version Current => typeof(SetupFlow).Assembly.GetName().Version ?? new(0, 0, 0);
@@ -19,7 +20,16 @@ internal static class SetupFlow
     /// <summary>The main Akuma (maybe hidden in the tray) holds this mutex: nothing of it can be replaced or removed then.</summary>
     static string? RunningProblem()
     {
-        if (!Mutex.TryOpenExisting(Program.InstanceMutex, out var running)) return null;
+        if (!Mutex.TryOpenExisting(Program.InstanceMutex, out var running))
+        {
+            // the mutex is per sign-in: Akuma of another user who is signed in too shows up only among the processes
+            var exe = SetupPaths.Machine().Exe;
+            foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Installer.ExeName)))
+                using (p)
+                    if (p.Id != Environment.ProcessId && exe.Equals(Akuma.Core.Games.WindowsProbe.ImagePath((uint)p.Id), StringComparison.OrdinalIgnoreCase))
+                        return "Akuma запущена у другого пользователя Windows — закрой её там и нажми «Повторить»";
+            return null;
+        }
         running.Dispose();
         return "Akuma сейчас запущена — закрой её (значок в трее → «Выход») и нажми «Повторить»";
     }
@@ -85,8 +95,10 @@ internal static class SetupFlow
             "Удалить", "Отмена",
             withData => preview ? null : RunningProblem() ?? Do(() =>
             {
-                Autostart.RemoveAll(p.Exe);
+                try { Autostart.RemoveAll(p.Exe); }
+                catch (Exception ex) { ErrorLog.Write(ex); } // Task Scheduler switched off: Akuma must still be removable
                 removeDir = Installer.Uninstall(p, new UninstallEntry());
+                if (withData && !RemoveOldData()) dataLeft = DataFolder.Old;
                 if (withData)
                     foreach (var dir in DataDirs.Where(Directory.Exists))
                     {
@@ -113,6 +125,22 @@ internal static class SetupFlow
             })?.Dispose();
         }
         return 0;
+    }
+
+    /// <summary>
+    /// The user's own folder is writable by any program, so it is emptied by handle (see HandleDelete) and not by path:
+    /// a subfolder swapped for a link must not lead an administrator's deletion elsewhere.
+    /// </summary>
+    static bool RemoveOldData()
+    {
+        if (!Directory.Exists(DataFolder.Old)) return true;
+        try
+        {
+            Akuma.Core.Cleaning.Cleaner.Clean(new("data", [DataFolder.Old], TimeSpan.Zero, false), DateTime.UtcNow.AddMinutes(1));
+            Directory.Delete(DataFolder.Old); // only when nothing is left in it
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ErrorLog.Write(ex); return false; }
     }
 
     /// <summary>Null when the work is done, otherwise what to tell the user (in Russian).</summary>
@@ -214,7 +242,9 @@ internal sealed class SetupWindow : Form
             _status.ForeColor = Muted;
             _status.Text = "Минутку…";
             bool state = box.Checked;
-            string? problem = await Task.Run(() => act(state));
+            string? problem;
+            try { problem = await Task.Run(() => act(state)); }
+            catch (Exception ex) { ErrorLog.Write(ex); problem = "Не получилось: " + ex.Message; } // the window must not stay locked
             working = false;
             if (problem is null)
             {

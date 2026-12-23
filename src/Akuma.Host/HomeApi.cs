@@ -15,7 +15,7 @@ internal static class HomeApi
     public sealed record FreshParams(bool Fresh);
     public sealed record HealthView(
         int Score, string Verdict, IReadOnlyList<HealthIssue> Issues, IReadOnlyList<SealView> Seals, IReadOnlyList<SealView> NewSeals,
-        DateTimeOffset CheckedAt);
+        DateTimeOffset CheckedAt, IReadOnlyList<string> Unread);
 
     static readonly TimeSpan CacheFor = TimeSpan.FromMinutes(2);
     static readonly string SessionsFolder = Path.Combine(Changes.Folder, "sessions");
@@ -48,7 +48,8 @@ internal static class HomeApi
         long? junk = Try<long?>(() =>
         {
             var utc = DateTime.UtcNow;
-            return CleanCatalog.For(CleanPaths.Current()).Sum(t => Cleaner.Scan(t, utc).Bytes) + RecycleBin.Size().Bytes;
+            // without the shader cache: «Очистка» itself advises to keep it, so it must not cost points either
+            return CleanCatalog.For(CleanPaths.Current()).Where(t => t.Id != "shaders").Sum(t => Cleaner.Scan(t, utc).Bytes) + RecycleBin.Size().Bytes;
         });
         int? startup = Try<int?>(() =>
         {
@@ -81,7 +82,7 @@ internal static class HomeApi
                 facts.Complete ? report.Score : null));
         }
         catch (Exception ex) { ErrorLog.Write(ex); } // the score still shows; the seals wait for the next check
-        return new(report.Score, report.Verdict, report.Issues, seals, fresh, now);
+        return new(report.Score, report.Verdict, report.Issues, seals, fresh, now, facts.Unread);
     }
 
     static DateTime SessionsChanged() => Directory.Exists(SessionsFolder) ? Directory.GetLastWriteTimeUtc(SessionsFolder) : default;

@@ -20,6 +20,13 @@ public static class HandleDelete
         return Final(h);
     }
 
+    /// <summary>Where a path leads after every link in it, its own last part included; null if it is missing.</summary>
+    public static string? RealPath(string path)
+    {
+        using var h = Open(path, read: true, follow: true);
+        return h.IsInvalid ? null : Final(h);
+    }
+
     /// <summary>Whether <paramref name="path"/> really lies inside <paramref name="rootFinal"/> (checked on the object itself).</summary>
     public static bool Inside(string path, string rootFinal)
     {
@@ -41,10 +48,10 @@ public static class HandleDelete
         return SetFileInformationByHandle(h, 4 /* FileDispositionInfo */, ref classic, Marshal.SizeOf<Disposition>());
     }
 
-    static SafeFileHandle Open(string path, bool read) =>
+    static SafeFileHandle Open(string path, bool read, bool follow = false) =>
         CreateFileW(@"\\?\" + Path.GetFullPath(path), read ? 0x80u /* FILE_READ_ATTRIBUTES */ : 0x10000u | 0x80u /* DELETE */,
             0x7 /* share all */, IntPtr.Zero, 3 /* OPEN_EXISTING */,
-            0x00200000 /* OPEN_REPARSE_POINT */ | 0x02000000 /* BACKUP_SEMANTICS: folders too */, IntPtr.Zero);
+            (follow ? 0u : 0x00200000u /* OPEN_REPARSE_POINT */) | 0x02000000u /* BACKUP_SEMANTICS: folders too */, IntPtr.Zero);
 
     static bool IsLink(SafeFileHandle h) =>
         !GetFileInformationByHandle(h, out var info) || (info.Attributes & 0x400 /* REPARSE_POINT */) != 0;

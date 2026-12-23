@@ -82,7 +82,9 @@ public static class ProtectedNames
         if (string.IsNullOrWhiteSpace(command)) return false;
         var c = Environment.ExpandEnvironmentVariables(command);
         return c.Split(['\\', '/', '"'], StringSplitOptions.RemoveEmptyEntries).Any(IsProtected)
-            || Words(c).Any(IsProtected) || c.Contains('~') && Words(LongNames(c)).Any(IsProtected);
+            || Words(c).Any(IsProtected)
+            // «C:\Apps\My Tunnel.exe --min» without quotes: the name with a space ends at .exe, not at the space
+            || Background.CommandLine.ExePath(c) is { } exe && IsProtected(Path.GetFileName(exe)) || c.Contains('~') && Words(LongNames(c)).Any(IsProtected);
     }
 
     static readonly char[] Separators = ['\\', '/', '"', ' ', '\t', ',', ';', '='];

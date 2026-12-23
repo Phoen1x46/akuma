@@ -22,6 +22,9 @@ public class GuardRulesTests
             Assert.False(GameDetector.IsExcluded("audioGame.exe"));
             Assert.True(ProtectedNames.IsProtected("audioMixer"));
             Assert.True(ProtectedNames.IsProtectedPath(@"C:\Program Files\Music Player\helper.exe"));
+            // a name with a space in a command without quotes
+            Assert.True(ProtectedNames.IsProtectedCommand(@"C:\Apps\Music Player.exe --min"));
+            Assert.False(ProtectedNames.IsProtectedCommand(@"C:\Apps\Music Editor.exe --min"));
             Assert.True(ProtectedNames.IsProtectedService("BITS"));
             Assert.True(ProtectedNames.IsProtectedService("wuauserv"));
             Assert.Throws<InvalidOperationException>(() => ProtectedNames.Save(path, ["*"]));

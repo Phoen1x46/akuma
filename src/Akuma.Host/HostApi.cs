@@ -23,7 +23,8 @@ internal static class HostApi
             Akuma.Core.Drivers.DownloadFolder.Prepare(guardDir);
             guardsReady = true;
             var old = Path.Combine(DataFolder.Old, "protected.json");   // 0.9.x kept the list in the user's profile
-            if (!File.Exists(guards) && File.Exists(old))
+            // only on the very first run: later on, any program could plant that file and wipe the protection list with it
+            if (DataFolder.FirstRun && !File.Exists(guards) && File.Exists(old))
             {
                 try
                 {
@@ -60,7 +61,7 @@ internal static class HostApi
         router.Register("app.exit", () => { form.BeginInvoke(form.ExitApp); return Done; });
         router.Register("app.info", () => Task.Run(SystemInfoReader.Read));
         // something the user should know once at start (an unfinished move of old data); null when all is well
-        router.Register("app.notice", () => Task.FromResult(DataFolder.Problem));
+        router.Register("app.notice", () => Task.FromResult(DataFolder.Problem ?? AppApi.OtherUserNotice));
 
         StartTelemetry(form);
         Games.GamesApi.Register(router, form);

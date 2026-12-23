@@ -61,6 +61,13 @@ public class ThirdPartyServicesTests
         Assert.Equal(Restart.Reboot, t.Restart);
         Assert.Equal(new ServiceAction("gupdate", StartMode.Manual, StartMode.Automatic, @"C:\G\g.exe"), Assert.Single(t.Actions));
     }
+
+    [Theory]
+    [InlineData("TracSrvWrapper", "Check Point Endpoint Security VPN", @"C:\Program Files (x86)\CheckPoint\TracSrvWrapper.exe", true)]
+    [InlineData("tunnel", "Мой VPN", @"C:\Tools\nssm.exe", true)]
+    [InlineData("gupdate", "Google Update", @"C:\G\g.exe", false)]
+    public void The_shown_title_is_checked_against_the_protection_list(string name, string title, string image, bool expected) =>
+        Assert.Equal(expected, ThirdPartyServices.IsProtected(new ServiceEntry(name, title, null, image, StartMode.Automatic)));
 }
 
 /// <summary>Read-only look at this PC.</summary>

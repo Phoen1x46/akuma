@@ -84,10 +84,9 @@ export function SettingsPage() {
             onChange={value => { localStorage.setItem('akuma.follow', value ? '1' : '0'); setFollow(value); }} />
           <h3 className="card-title setting-next">Запуск и обновления</h3>
           <Switch label="Запускать вместе с Windows"
-            hint={autoNote || (auto?.available === false
-              ? 'Работает у установленной Akuma. Сейчас программа запущена без установки.'
-              : 'Akuma тихо ждёт игру в трее, окно не открывается. Без этого игра не запишется, если забыть открыть Akuma.')}
-            checked={!!auto?.on} disabled={!auto || (!auto.available && !auto.on)} onChange={saveAuto} />
+            hint={autoNote || (auto?.problem
+              ?? 'Akuma тихо ждёт игру в трее, окно не открывается. Без этого игра не запишется, если забыть открыть Akuma.')}
+            checked={!!auto?.on} disabled={!auto || (!!auto.problem && !auto.on)} onChange={saveAuto} />
           <Switch label="Сообщать о новой версии" hint="Раз в день спрашивает у GitHub номер последней версии. Сама ничего не скачивает."
             checked={watch} onChange={v => { setUpdateCheck(v); setWatch(v); }} />
         </section>

@@ -2,8 +2,11 @@ using Akuma.Core.Games;
 
 namespace Akuma.Core.Cleaning;
 
-/// <summary>One kind of junk. A root is a folder (its contents are cleaned, the folder stays) or a single file.</summary>
-public sealed record CleanTarget(string Id, IReadOnlyList<string> Roots, TimeSpan MinAge, bool NeedsAdmin);
+/// <summary>
+/// One kind of junk. A root is a folder (its contents are cleaned, the folder stays) or a single file.
+/// Bases: the folders the roots are built from; on the way from its base to a root there must be no link.
+/// </summary>
+public sealed record CleanTarget(string Id, IReadOnlyList<string> Roots, TimeSpan MinAge, bool NeedsAdmin, IReadOnlyList<string>? Bases = null);
 
 public sealed record CleanSize(long Bytes, int Files);
 
@@ -50,6 +53,7 @@ public static class Cleaner
         {
             if (ProtectedNames.IsProtectedPath(root) || !SafeRoot(root)) continue;
             if (HandleDelete.FinalPath(root) is not { } rootFinal) continue; // missing, or a link
+            if (!OnItsPlace(root, rootFinal, t.Bases) || ProtectedNames.IsProtectedPath(rootFinal)) continue;
             if (File.Exists(root))
             {
                 var f = new FileInfo(root);
@@ -57,6 +61,18 @@ public static class Cleaner
             }
             else if (Directory.Exists(root)) Folder(new DirectoryInfo(root), rootFinal, cutoff, visit, clean);
         }
+    }
+
+    /// <summary>
+    /// Whether a root really is where its path says: %LOCALAPPDATA%\AMD made a junction would send Akuma, an administrator,
+    /// to clean a folder of the same name anywhere on the PC. The base itself may be a link (a profile moved to another drive).
+    /// </summary>
+    static bool OnItsPlace(string root, string rootFinal, IReadOnlyList<string>? bases)
+    {
+        foreach (var b in (bases ?? []).Select(b => b.TrimEnd('\\')).Where(b => b.Length > 0))
+            if (root.StartsWith(b + "\\", StringComparison.OrdinalIgnoreCase))
+                return HandleDelete.RealPath(b) is { } real && rootFinal.Equals(Path.Combine(real, root[(b.Length + 1)..].TrimEnd('\\')), StringComparison.OrdinalIgnoreCase);
+        return true;
     }
 
     static readonly EnumerationOptions Options = new() { IgnoreInaccessible = true, AttributesToSkip = 0, RecurseSubdirectories = false };

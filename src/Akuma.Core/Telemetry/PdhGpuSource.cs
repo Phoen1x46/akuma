@@ -47,7 +47,7 @@ public sealed class PdhGpuSource : IGpuSource, IDisposable
         var bytes = memory.Where(i => comparer.Equals(EngineKey(i.Instance), active))
             .Select(i => (double?)i.Value).Max();
         // a virtual or idle adapter (Basic Render Driver) does not make a PC multi-GPU: only two adapters really drawing do
-        return new GpuSnapshot(loads.Count(l => l.Load >= 1) > 1 ? "Несколько GPU · самая загруженная 3D-карта" : name,
+        return new GpuSnapshot(loads.Where(l => l.Load >= 1).Select(l => l.Id).Distinct(comparer).Count() > 1 ? "Несколько GPU · самая загруженная 3D-карта" : name,
             loads.Length == 0 ? null : Math.Round(Math.Clamp(loads[0].Load, 0, 100), 1),
             null, null, null, bytes is > 0 ? Math.Round(bytes.Value / (1L << 30), 2) : null, null, null);
     }

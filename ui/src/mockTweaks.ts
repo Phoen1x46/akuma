@@ -8,7 +8,7 @@ const SEEDS: Seed[] = [
   ['gamedvr-off', 'games', 'low', false, 'none', false, 'Фоновая запись Xbox Game Bar'],
   ['hags-on', 'games', 'low', false, 'reboot', true, 'Аппаратное планирование GPU', 'Работает, только если видеокарта и драйвер это поддерживают.'],
   ['windowed-flip', 'games', 'low', false, 'none', false, 'Оптимизация оконных игр'],
-  ['mouse-accel-off', 'games', 'low', false, 'signOut', false, 'Ускорение мыши'],
+  ['mouse-accel-off', 'games', 'low', false, 'signOut', false, 'Мышь без ускорения'],
   ['sticky-keys-off', 'games', 'low', false, 'signOut', false, 'Залипание клавиш по Shift×5'],
   ['fast-startup-off', 'system', 'low', false, 'none', true, 'Быстрый запуск'],
   ['start-web-off', 'system', 'low', false, 'signOut', true, 'Интернет-поиск в «Пуске»'],

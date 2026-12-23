@@ -14,11 +14,13 @@ public sealed class RitualTests : IDisposable
         public readonly List<string> Closed = [], Launched = [], SchemeCalls = [];
         public HashSet<string> WillNotClose = [];
         public HashSet<string> WillNotLaunch = [];
+        public HashSet<string> HalfCloses = [];
 
-        public IReadOnlyList<RitualProgram> Running() => Running_;
+        public IReadOnlyList<RitualProgram> Running() => [.. Running_]; // a snapshot, as Windows gives
         public bool Close(string name, string expectedPath)
         {
             if (WillNotClose.Contains(name)) return false;
+            if (HalfCloses.Contains(name)) { Running_.Remove(Running_.First(p => p.Name == name)); return false; }
             Closed.Add(name);
             Running_.RemoveAll(p => p.Name == name);
             return true;
@@ -238,5 +240,16 @@ public sealed class RitualTests : IDisposable
             GUID схемы питания: 8C5E7FDA-E8BF-4A96-9A85-A6E23A8C635C  (Высокая производительность) *
             """;
         Assert.Equal(["381b4222-f694-41f0-9685-ff5bb260df2e", "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"], WindowsRitualSystem.ParseGuids(output));
+    }
+
+    [Fact]
+    public void A_program_that_lost_only_half_of_its_processes_is_started_again()
+    {
+        var r = Ready();
+        _sys.Running_.AddRange([Discord, Discord]);
+        _sys.HalfCloses.Add(Discord.Name);
+        Assert.Contains(Discord.Name, r.Start().NotClosed);
+        r.Stop();
+        Assert.Contains(Discord.Path, _sys.Launched);
     }
 }

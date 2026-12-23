@@ -46,7 +46,9 @@ export function SessionChart({ values, stepS, rgb, unit, testId, label, dips = N
       cursor: { show: false },
       scales: { x: { time: false }, y: { range: (_u, _min, max) => [0, Math.max(10, (max ?? 0) * 1.12)] } },
       axes: [
-        { ...axis, size: 26, gap: 6, grid: { show: false }, space: 60, values: (_u, ticks) => ticks.map(t => `${Math.round(t)} мин`) },
+        { ...axis, size: 26, gap: 6, grid: { show: false }, space: 60, incrs: [1 / 6, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 240],
+          // whole minutes, or м:сс for a match of a few minutes
+          values: (_u, ticks) => ticks.map(t => ticks.every(x => Number.isInteger(x)) ? `${t} мин` : `${Math.floor(t + 1e-6)}:${String(Math.round((t + 1e-6) % 1 * 60)).padStart(2, '0')}`) },
         {
           ...axis,
           size: 52,

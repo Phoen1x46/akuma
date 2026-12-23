@@ -130,7 +130,9 @@
 }
 .nv-backup > span:nth-child(2) { flex: 1; }
 .nv-backup b { color: var(--white); }
-.nv-backup .btn { color: var(--paper); border-color: rgba(233, 232, 230, 0.4); }
+/* the bar is dark in every theme: light text and outline, dark text on hover */
+.nv-backup .btn { --ink: #e9e8e6; }
+.nv-backup .btn:hover:not(:disabled) { color: #0e0e10; }
 .nv-backup-seal { display: inline-grid; place-items: center; width: 28px; height: 28px; background: var(--jade); color: var(--white); font-weight: 800; }
 
 @keyframes nv-rise {

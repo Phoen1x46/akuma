@@ -6,7 +6,8 @@ public sealed record SetupPaths(string InstallDir, string StartMenuDir, string D
     public static SetupPaths Machine() => new(
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Akuma"),
         Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms),
-        Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+        // installed with an administrator's password: their desktop is not the one the player sees
+        Environment.GetFolderPath(SystemInfo.SessionUser.Other() is null ? Environment.SpecialFolder.DesktopDirectory : Environment.SpecialFolder.CommonDesktopDirectory));
 
     public string Exe => Path.Combine(InstallDir, Installer.ExeName);
 }
@@ -61,9 +62,7 @@ public static class Installer
             }
         }
 
-        ShellLink.Create(Path.Combine(p.StartMenuDir, Link), p.Exe, p.InstallDir, "Akuma — демон-хранитель ПК");
-        if (desktop) ShellLink.Create(Path.Combine(p.DesktopDir, Link), p.Exe, p.InstallDir, "Akuma — демон-хранитель ПК");
-
+        // first the line in «Приложения»: if a shortcut fails, the program that is already here can still be updated and removed
         entry.Write(new Dictionary<string, object>
         {
             ["DisplayName"] = "Akuma",
@@ -76,12 +75,18 @@ public static class Installer
             ["NoRepair"] = 1,
             ["EstimatedSize"] = (int)(new FileInfo(p.Exe).Length / 1024),
         });
+        ShellLink.Create(Path.Combine(p.StartMenuDir, Link), p.Exe, p.InstallDir, "Akuma — демон-хранитель ПК");
+        if (!desktop) return;
+        try { ShellLink.Create(Path.Combine(p.DesktopDir, Link), p.Exe, p.InstallDir, "Akuma — демон-хранитель ПК"); }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException) { } // a locked desktop: «Пуск» is enough
     }
 
     /// <summary>Removes the shortcuts that lead to the installed exe and the «Приложения» line; returns the folder to delete after exit.</summary>
     public static string Uninstall(SetupPaths p, IUninstallEntry entry)
     {
-        foreach (var lnk in new[] { Path.Combine(p.StartMenuDir, Link), Path.Combine(p.DesktopDir, Link) })
+        // the shortcut may lie on the common desktop: installed with an administrator's password for another user
+        var common = Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
+        foreach (var lnk in new[] { Path.Combine(p.StartMenuDir, Link), Path.Combine(p.DesktopDir, Link), Path.Combine(common, Link) })
             if (File.Exists(lnk) && ShellLink.TargetOf(lnk) is { } target && IsInstalledCopy(target, p))
                 File.Delete(lnk);
         entry.Delete();
@@ -99,6 +104,6 @@ public static class Installer
             || !string.Equals(full, Path.GetFullPath(p.InstallDir).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Akuma удаляет только свою папку");
         string ping = Path.Combine(Environment.SystemDirectory, "PING.EXE");
-        return $"/c for /l %i in (1,1,30) do @(\"{ping}\" -n 3 127.0.0.1 >nul & rmdir /s /q \"{full}\" 2>nul & if not exist \"{full}\" exit)";
+        return $"/d /c for /l %i in (1,1,30) do @(\"{ping}\" -n 3 127.0.0.1 >nul & rmdir /s /q \"{full}\" 2>nul & if not exist \"{full}\" exit)";
     }
 }

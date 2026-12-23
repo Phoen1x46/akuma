@@ -11,6 +11,8 @@ import { askSession } from '../openSession';
 const plural = (n: number, one: string, few: string, many: string) =>
   `${n} ${n % 10 === 1 && n % 100 !== 11 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many}`;
 
+const lower = (s: string) => s[0].toLowerCase() + s.slice(1); // «процесс Windows» keeps its capital
+
 /** Is Akuma ready to record, and will it be there next time? */
 export function RecordStatus() {
   const live = useLive();
@@ -42,11 +44,11 @@ export function RecordStatus() {
         <small>
           {live ? `${formatNumber(live.fps, 0)} FPS · ${formatDuration(live.seconds)}`
             : off ? 'Akuma запущена без прав администратора: закрой её в трее и запусти снова.'
-            : auto && !auto.on && auto.available ? 'Но Akuma не запускается вместе с Windows: забудешь открыть её — игра не запишется.'
+            : auto && !auto.on && !auto.problem ? 'Но Akuma не запускается вместе с Windows: забудешь открыть её — игра не запишется.'
             : 'Просто запусти игру: Akuma запишет её сама.'}
         </small>
       </span>
-      {!live && auto && !auto.on && auto.available && (
+      {!live && auto && !auto.on && !auto.problem && (
         <button type="button" className="btn btn-crimson chamfer" disabled={busy} onClick={enable}>Включить автозапуск</button>
       )}
     </div>
@@ -101,7 +103,7 @@ export function LastMatch({ go }: { go: (tab: TabId) => void }) {
       <p className="last-why">
         {dips === null ? RANK_WORD[last.rank]
           : dips.length === 0 ? 'Просадок не было — кадры шли ровно.'
-          : <><b>{plural(dips.length, 'просадка', 'просадки', 'просадок')}.</b> Чаще всего: {causeOf(top[0]).what.toLowerCase()}.</>}
+          : <><b>{plural(dips.length, 'просадка', 'просадки', 'просадок')}.</b> Чаще всего: {lower(causeOf(top[0]).what)}.</>}
       </p>
       <button type="button" className="btn btn-crimson chamfer" onClick={() => { askSession(last.id); go('games'); }}>Открыть разбор</button>
     </section>

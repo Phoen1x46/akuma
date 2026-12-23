@@ -5,6 +5,7 @@ namespace Akuma.Core.Games;
 /// <summary>Читает CSV PresentMon 2.x построчно; колонки ищутся по имени, порядок не важен.</summary>
 public sealed class PresentMonCsv
 {
+    bool _appFirst;
     int _columns, _chain = -1, _frame = -1, _cpuBusy = -1, _gpuBusy = -1, _displayed = -1;
 
     public bool TryHeader(string line)
@@ -13,6 +14,7 @@ public sealed class PresentMonCsv
         int chain = Array.IndexOf(names, "SwapChainAddress"), frame = Array.IndexOf(names, "FrameTime");
         if (chain < 0 || frame < 0) return false;
         (_columns, _chain, _frame) = (names.Length, chain, frame);
+        _appFirst = names[0] == "Application";
         _cpuBusy = Array.IndexOf(names, "CPUBusy");
         _gpuBusy = Array.IndexOf(names, "GPUBusy");
         _displayed = Array.IndexOf(names, "DisplayedTime");
@@ -25,6 +27,7 @@ public sealed class PresentMonCsv
         frame = default;
         if (_frame < 0 || string.IsNullOrEmpty(line)) return false;
         var v = line.Split(',');
+        if (_appFirst && v.Length > _columns) v = v[^_columns..]; // PresentMon does not quote the exe name: a comma in it adds columns
         if (v.Length != _columns || !TryNumber(v[_frame], out double ms)) return false;
 
         swapChain = v[_chain];

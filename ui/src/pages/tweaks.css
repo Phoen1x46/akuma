@@ -206,3 +206,5 @@
 .tw-start { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
 .tw-start p { margin: 4px 0 0; max-width: 80ch; font-size: 14px; }
 .tw-start .btn { flex: none; }
+
+.tw-dialog:focus { outline: none; }

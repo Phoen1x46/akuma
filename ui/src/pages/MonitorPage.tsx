@@ -5,7 +5,7 @@ import { formatClock, useLive } from '../hooks/useLive';
 import { PageHeader } from '../components/PageHeader';
 import { Stat, formatNumber } from '../components/Stat';
 import { useAppInfo, useTelemetry, useTelemetryHistory } from '../hooks/hooks';
-import { useDemonMode } from '../secret/useSecret';
+import { useDark } from '../secret/useSecret';
 import './monitor.css';
 
 /** What each GPU limit means for the player, in plain words. */
@@ -66,7 +66,7 @@ export function MonitorPage() {
   const info = useAppInfo();
   const snap = useTelemetry();
   const hist = useTelemetryHistory();
-  const demon = useDemonMode();
+  const dark = useDark();
   const gpu = snap?.gpu ?? null;
 
   const cpuSeries = useMemo(() => hist.map(s => s.cpuLoadPct), [hist]);
@@ -161,7 +161,7 @@ export function MonitorPage() {
       <div className="mon-charts">
         <section className="card chamfer" data-stagger>
           <h3 className="card-title">Процессор <small>последние 60 секунд</small></h3>
-          <Chart values={cpuSeries} rgb={demon ? '242,240,238' : '14,14,16'} testId="chart-cpu" label="График нагрузки процессора" />
+          <Chart values={cpuSeries} rgb={dark ? '242,240,238' : '14,14,16'} testId="chart-cpu" label="График нагрузки процессора" />
         </section>
         <section className="card chamfer" data-stagger>
           <h3 className="card-title">Видеокарта <small>последние 60 секунд</small></h3>

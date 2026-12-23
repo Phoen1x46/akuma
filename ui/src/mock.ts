@@ -53,6 +53,11 @@ export interface MockOptions {
   perfectPc?: boolean;
   newSeal?: boolean;
   healthFails?: boolean;
+  healthUnread?: boolean;
+  /** «Драйверы»: how an install ended while Akuma was in the tray */
+  driversNote?: string;
+  /** answers of these methods take so many ms, as on a real PC */
+  slow?: Record<string, number>;
 }
 
 declare global {
@@ -80,14 +85,21 @@ let autostart: boolean | null = null;
 const opts = () => window.__AKUMA_MOCK__ ?? {};
 const idOf = (params: unknown) => (params as { id?: string } | null)?.id;
 
-export function mockInvoke(method: string, params?: unknown): Promise<unknown> {
+export async function mockInvoke(method: string, params?: unknown): Promise<unknown> {
+  const answer = await answerOf(method, params);
+  const ms = opts().slow?.[method];
+  if (ms) await new Promise(r => setTimeout(r, ms));
+  return answer;
+}
+
+function answerOf(method: string, params?: unknown): Promise<unknown> {
   const empty = !!opts().noSessions;
   const calls = (window.__AKUMA_MOCK_CALLS__ ??= {});
   calls[method] = (calls[method] ?? 0) + 1;
   switch (method) {
     case 'app.notice': return Promise.resolve(opts().notice ?? null);
-    case 'app.setAutostart': autostart = (params as { on: boolean }).on; return Promise.resolve({ on: autostart, available: true });
-    case 'app.autostart': return Promise.resolve({ on: autostart ?? !!opts().autostart, available: !opts().portable });
+    case 'app.setAutostart': autostart = (params as { on: boolean }).on; return Promise.resolve({ on: autostart, problem: null });
+    case 'app.autostart': return Promise.resolve({ on: autostart ?? !!opts().autostart, problem: opts().portable ? 'Работает у установленной Akuma. Сейчас программа запущена без установки.' : null });
     case 'app.checkUpdate': return opts().updateFails ? Promise.reject(new Error('Не удалось связаться с GitHub. Проверь интернет и попробуй позже.'))
       : Promise.resolve({ latest: opts().newAkuma ? '0.9.7' : '0.9.6', newer: !!opts().newAkuma });
     case 'app.openReleases': return Promise.resolve(true);

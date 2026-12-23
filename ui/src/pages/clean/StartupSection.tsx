@@ -40,7 +40,7 @@ export function StartupSection() {
       </div>
       <span key={String(s.enabled)} className={`cl-state ${s.enabled ? 'on' : ''}`} data-testid="cl-state">{s.enabled ? 'Включено' : 'Отключено'}</span>
       <div className="cl-actions">
-        {s.protected ? <Locked /> : (
+        {s.protected && !(s.canRevert && !s.enabled) ? <Locked /> : (
           <button type="button" className={`btn chamfer ${s.enabled ? 'btn-crimson' : 'btn-ghost'}`} disabled={busy} onClick={() => toggle(s)}>
             {s.enabled ? 'Отключить' : 'Включить'}
           </button>

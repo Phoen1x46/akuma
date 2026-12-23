@@ -30,6 +30,9 @@ internal static class DriversApi
     public sealed record InstallView(string RestorePoint, int Installed, int Failed, bool Reboot);
     public sealed record NvidiaInstallView(string RestorePoint, bool Started);
     public sealed record ProgressEvent(string Source, string Stage, int Percent);
+    /// <param name="Note">how the last install ended, for a page that was not there to hear it (the window was in the tray)</param>
+    /// <param name="At">when it ended: the page shows each note once</param>
+    public sealed record StateView(bool Busy, ProgressEvent? Progress, bool Launched, bool Reboot, string? Note, bool Failed, long At);
 
     /// <summary>Progress reported right away, in order (Progress&lt;T&gt; posts to the thread pool and can reorder).</summary>
     sealed class Now(Action<int> report) : IProgress<int> { public void Report(int value) => report(value); }
@@ -46,6 +49,11 @@ internal static class DriversApi
     // All accesses are serialized through Changes.Serial. Keep the launcher's process handle
     // so that cleanup queued during the download cannot interrupt its installation.
     static Process? _installer;
+    static bool InstallerRuns()
+    {
+        try { return _installer is { HasExited: false }; }
+        catch (InvalidOperationException) { return false; } // just disposed by a change that found it finished
+    }
     internal static void RequireIdleInstaller()
     {
         if (_installer is null) return;
@@ -57,8 +65,29 @@ internal static class DriversApi
 
     public static void Register(BridgeRouter router, MainForm form)
     {
-        void Progress(string source, string stage, int percent) =>
-            form.Post(BridgeRouter.Event("drivers.progress", new ProgressEvent(source, stage, percent)));
+        // what an install is doing is kept here: the page that asked for it may be gone when it ends
+        var state = new StateView(false, null, false, false, null, false, 0);
+        StateView State() => state with { Launched = InstallerRuns() };
+        void Progress(string source, string stage, int percent)
+        {
+            var now = new ProgressEvent(source, stage, percent);
+            state = state with { Progress = now };
+            form.Post(BridgeRouter.Event("drivers.progress", now));
+        }
+        async Task<JsonElement> Tracked(Func<Action<string, bool>, Task<JsonElement>> work)
+        {
+            state = state with { Busy = true, Progress = null, Note = null };
+            (string Note, bool Failed) end = ("Установка не закончилась", true);
+            try { return await work((note, failed) => end = (note, failed)); }
+            catch (Exception ex) { end = (Changes.Say(ex), true); throw; }
+            finally
+            {
+                state = state with { Busy = false, Progress = null, Note = end.Note, Failed = end.Failed, At = DateTimeOffset.Now.ToUnixTimeMilliseconds() };
+                form.Post(BridgeRouter.Event("drivers.state", State()));
+            }
+        }
+        const string NoPoint = "Не удалось создать точку восстановления. Открой «Драйверы» и нажми «Установить» ещё раз.";
+        router.Register("drivers.state", () => Task.FromResult(State()));
         CancellationTokenSource? downloading = null;
 
         DeviceView View(DeviceDriver d) => new(d.Id, d.Name, d.Class, DriverText.ClassTitle(d.Class), d.Provider, d.Version, d.Date,
@@ -137,7 +166,7 @@ internal static class DriversApi
         });
 
         // ── install ──
-        router.Register<InstallParams, JsonElement>("drivers.install", p => Changes.Serial(() =>
+        router.Register<InstallParams, JsonElement>("drivers.install", p => Tracked(end => Changes.Serial(() =>
         {
             if (!Changes.Admin) throw new InvalidOperationException("Нужны права администратора");
             string point = "skipped";
@@ -145,17 +174,45 @@ internal static class DriversApi
             {
                 Progress("wu", "restore", 0);
                 point = TweaksApi.CreatePoint("Akuma: перед установкой драйвера");
-                if (point is "disabled" or "failed") return new InstallView(point, 0, 0, false);
+                if (point is "disabled" or "failed") { end(NoPoint, true); return new InstallView(point, 0, 0, false); }
             }
             try
             {
                 var r = WindowsUpdateDrivers.Install(p.Ids, DriverInventory.Read(), (stage, x) => Progress("wu", stage, x));
+                state = state with { Reboot = state.Reboot || r.Reboot };
+                end($"Установлено драйверов: {r.Installed}" + (r.Failed > 0 ? $", не установилось: {r.Failed}. Подробности — в журнале Windows Update" : ""), r.Failed > 0);
                 return new InstallView(point, r.Installed, r.Failed, r.Reboot);
             }
             catch (COMException ex) { throw new InvalidOperationException(WindowsUpdateDrivers.Say(ex), ex); }
-        }));
+        })));
 
-        router.Register<SkipParams, JsonElement>("drivers.nvidiaInstall", p => Changes.Serial(() =>
+        // the download may take an hour: only what comes before and after it holds up other changes
+        int nvidiaBusy = 0;
+        router.Register<SkipParams, JsonElement>("drivers.nvidiaInstall", async p =>
+        {
+            if (Interlocked.Exchange(ref nvidiaBusy, 1) == 1) throw new InvalidOperationException("Драйвер NVIDIA уже скачивается");
+            try
+            {
+                return await Tracked(async end =>
+                {
+                    var (point, latest) = await Changes.Alone(() => PrepareNvidia(p));
+                    if (latest is null)
+                    {
+                        end(NoPoint, true);
+                        return JsonSerializer.SerializeToElement(new NvidiaInstallView(point, false), Changes.Json);
+                    }
+                    string path;
+                    try { path = await Task.Run(() => DownloadNvidia(latest)); }
+                    catch (Exception ex) { ErrorLog.Write(ex); throw new InvalidOperationException(Changes.Say(ex), ex); }
+                    var started = await Changes.Serial(() => { StartNvidia(path); return new NvidiaInstallView(point, true); });
+                    end("Установщик NVIDIA запущен — дальше шаги в его окне", false);
+                    return started;
+                });
+            }
+            finally { Volatile.Write(ref nvidiaBusy, 0); }
+        });
+
+        (string Point, NvidiaDriver? Latest) PrepareNvidia(SkipParams p)
         {
             RequireIdleInstaller();
             if (!Changes.Admin) throw new InvalidOperationException("Нужны права администратора");
@@ -170,21 +227,28 @@ internal static class DriversApi
             {
                 Progress("nvidia", "restore", 0);
                 point = TweaksApi.CreatePoint("Akuma: перед установкой драйвера NVIDIA");
-                if (point is "disabled" or "failed") return new NvidiaInstallView(point, false);
+                if (point is "disabled" or "failed") return (point, null);
             }
+            return (point, latest);
+        }
 
+        string DownloadNvidia(NvidiaDriver latest)
+        {
             // %ProgramData%\Akuma\downloads: only administrators can write there, so nobody swaps the file Akuma runs
             DownloadFolder.Prepare(DownloadFolder.Default);
             using var cancel = new CancellationTokenSource(TimeSpan.FromHours(2));
             downloading = cancel;
-            string path;
             try
             {
-                path = NvidiaDrivers.DownloadAsync(latest, DownloadFolder.Default, Http, new Now(x => Progress("nvidia", "download", x)), cancel.Token)
+                return NvidiaDrivers.DownloadAsync(latest, DownloadFolder.Default, Http, new Now(x => Progress("nvidia", "download", x)), cancel.Token)
                     .GetAwaiter().GetResult();
             }
             finally { downloading = null; }
+        }
 
+        void StartNvidia(string path)
+        {
+            RequireIdleInstaller();
             // held open (others may only read) from the signature check until Windows has started it: it cannot be swapped in between
             using (var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
@@ -200,11 +264,10 @@ internal static class DriversApi
                         : "Файл не подписан NVIDIA или подпись отозвана — установка отменена");
                 }
                 // the installer's own window: the user goes through NVIDIA's steps
-                _installer = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })
+                _installer = Process.Start(new ProcessStartInfo(path) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path)! })
                     ?? throw new InvalidOperationException("Не удалось запустить установщик NVIDIA.");
             }
-            return new NvidiaInstallView(point, true);
-        }));
+        }
 
         // not behind the gate: it has to reach a download that holds the gate
         router.Register("drivers.cancel", () =>

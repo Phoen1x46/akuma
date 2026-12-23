@@ -133,7 +133,11 @@ internal sealed class MainForm : Form
         // 1280×800 logical, but never larger than the monitor's working area (ultrawide at 175% is only ~775 px tall)
         // the minimum first: centring a size that the minimum then grows would push the window under the taskbar
         ApplyDpiLimits();
-        var area = Screen.FromHandle(Handle).WorkingArea;
+        PlaceOnScreen(Screen.FromHandle(Handle).WorkingArea);
+    }
+
+    private void PlaceOnScreen(Rectangle area)
+    {
         int w = Math.Max(MinimumSize.Width, Math.Min(LogicalToDeviceUnits(1280), (int)(area.Width * 0.94)));
         int h = Math.Max(MinimumSize.Height, Math.Min(LogicalToDeviceUnits(800), (int)(area.Height * 0.94)));
         Bounds = new Rectangle(area.Left + (area.Width - w) / 2, area.Top + (area.Height - h) / 2, w, h);
@@ -174,6 +178,8 @@ internal sealed class MainForm : Form
     {
         if (_exiting) return;
         var wasHidden = !Visible;
+        // a monitor was unplugged meanwhile: Windows does not move a hidden window back into sight
+        if (_loaded && !Screen.AllScreens.Any(s => s.WorkingArea.IntersectsWith(Bounds))) PlaceOnScreen(Screen.PrimaryScreen!.WorkingArea);
         Show();
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         Activate();
@@ -263,8 +269,19 @@ internal sealed class MainForm : Form
         }
     }
 
+    /// <summary>What Akuma is busy with, said to Windows when it shuts down: a program without a visible window gets 5 s otherwise.</summary>
+    public Func<string?>? ShutdownReason { get; set; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool ShutdownBlockReasonCreate(IntPtr window, string reason);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShutdownBlockReasonDestroy(IntPtr window);
+
     protected override void WndProc(ref Message m)
     {
+        const int WM_QUERYENDSESSION = 0x11, WM_ENDSESSION = 0x16;
+        if (m.Msg == WM_QUERYENDSESSION && ShutdownReason?.Invoke() is { } reason) ShutdownBlockReasonCreate(Handle, reason);
+        if (m.Msg == WM_ENDSESSION && m.WParam == IntPtr.Zero) ShutdownBlockReasonDestroy(Handle); // somebody cancelled the shutdown
         const int WM_NCHITTEST = 0x84, HTCLIENT = 1, WM_SYSCOMMAND = 0x112, SC_MAXIMIZE = 0xF030, SC_RESTORE = 0xF120;
         if (m.Msg == WM_SYSCOMMAND)
         {

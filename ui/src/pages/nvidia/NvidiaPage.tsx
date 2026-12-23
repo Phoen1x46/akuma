@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { invoke, type NvidiaGame, type NvidiaProfile, type NvidiaStatus } from '../../bridge';
 import { PageHeader } from '../../components/PageHeader';
 import { stamp } from '../../components/Stamp';
-import { fail } from '../clean/common';
+import { Confirm, fail } from '../clean/common';
 import { FriendlyMode } from './FriendlyMode';
 import { FullMode } from './FullMode';
 import { ProfilePicker, type Pick } from './ProfilePicker';
@@ -88,13 +87,16 @@ export function NvidiaPage() {
       setStatus(await invoke<NvidiaStatus>('nvidia.restoreBackup'));
       stamp({ kanji: '戻', title: 'Профили NVIDIA вернулись к копии',
         text: 'Настройки до возврата тоже сохранены — «Вернуть как было» ещё раз отменит возврат' }, 7000);
-      if (profile) await open(profile.name);
+      // a profile made after that copy is gone with the restore
+      const still = profile && await invoke<NvidiaProfile>('nvidia.profile', { name: profile.name }).catch(() => null);
+      if (still) { if (wanted.current === still.name) setProfile(still); }
+      else if (profile && status?.global) select({ kind: 'profile', name: status.global });
       void loadGames();
     } catch (e) { fail(e); }
     finally { setBusy(false); }
   };
 
-  if (!status) return <div className="nvidia" />;
+  if (!status) return <div className="nvidia"><p className="cl-loading">Спрашиваю драйвер…</p></div>;
 
   if (!status.available) return <TweaksPage graphics={{ gpu: info?.gpu || 'Видеоадаптер', error: status.error }} />;
 
@@ -173,19 +175,11 @@ export function NvidiaPage() {
           </div>
         </>
 
-      {asking && status.backup && createPortal(
-        <div className="tw-dialog-back" role="presentation">
-          <div className="tw-dialog card chamfer-lg" role="dialog" aria-modal="true" aria-labelledby="nv-confirm-title" data-testid="nv-confirm">
-            <h3 className="card-title" id="nv-confirm-title">Вернуть профили NVIDIA?</h3>
-            <p>Все профили NVIDIA вернутся к копии от {backupTime(status.backup)}. Изменения, сделанные после неё — в Akuma, в приложении
-              NVIDIA или в игре, — пропадут.</p>
-            <div className="tw-dialog-actions">
-              <button type="button" className="btn btn-crimson chamfer" onClick={restore}>Вернуть</button>
-              <button type="button" className="btn btn-ghost chamfer" onClick={() => setAsking(false)}>Отмена</button>
-            </div>
-          </div>
-        </div>,
-        document.body,
+      {asking && status.backup && (
+        <Confirm title="Вернуть профили NVIDIA?" action="Вернуть" note={null} testId="nv-confirm" onYes={restore} onNo={() => setAsking(false)}>
+          <p>Все профили NVIDIA вернутся к копии от {backupTime(status.backup)}. Изменения, сделанные после неё — в Akuma, в приложении
+            NVIDIA или в игре, — пропадут.</p>
+        </Confirm>
       )}
     </div>
   );

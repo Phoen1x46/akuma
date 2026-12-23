@@ -28,12 +28,13 @@ let demon = localStorage.getItem(MODE_KEY) === 'demon';
 let theme: Theme = (['light', 'dark', 'system'] as const).find(t => t === localStorage.getItem(THEME_KEY)) ?? 'light';
 const subs = new Set<() => void>();
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
-systemDark.addEventListener?.('change', () => { if (theme === 'system') applyMode(); });
+let dark = false;
+systemDark.addEventListener?.('change', () => { applyMode(); subs.forEach(notify => notify()); });
 applyMode();
 
 /** Page theme plus the host window's frame colour behind the page (no light border in the dark theme). */
 function applyMode() {
-  const dark = demon || theme === 'dark' || (theme === 'system' && systemDark.matches);
+  dark = demon || theme === 'dark' || (theme === 'system' && systemDark.matches);
   document.documentElement.dataset.mode = dark ? 'demon' : '';
   invoke('window.setDark', { dark }).catch(() => {});
 }
@@ -45,7 +46,10 @@ function setDemon(on: boolean) {
   subs.forEach(notify => notify());
 }
 
+/** An own choice of a theme also ends demon mode: it is always dark, and «Светлая» would do nothing. */
 export function setTheme(t: Theme) {
+  demon = false;
+  localStorage.setItem(MODE_KEY, '');
   theme = t;
   localStorage.setItem(THEME_KEY, t);
   applyMode();
@@ -59,6 +63,17 @@ export function useTheme(): Theme {
       return () => subs.delete(notify);
     },
     () => theme,
+  );
+}
+
+/** Is the page dark right now: the dark theme, Windows' own or demon mode. For what CSS cannot colour (charts). */
+export function useDark(): boolean {
+  return useSyncExternalStore(
+    notify => {
+      subs.add(notify);
+      return () => subs.delete(notify);
+    },
+    () => dark,
   );
 }
 

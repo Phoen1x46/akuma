@@ -19,9 +19,11 @@ public abstract record TweakAction
 
 /// <summary>
 /// A registry value. Path starts with HKCU\ or HKLM\; a DWORD is kept as a decimal string; Default null = no value.
+/// AbsentIsDefault: no value also counts as untouched, although Windows itself may set Default.
 /// With <paramref name="Item"/> the value is an «a=1;b=2;» list and only that item is read and set; the rest is kept.
 /// </summary>
-public sealed record RegistryAction(string Path, string Name, RegKind Kind, string Target, string? Default, string? Item = null) : TweakAction
+public sealed record RegistryAction(string Path, string Name, RegKind Kind, string Target, string? Default, string? Item = null,
+    bool AbsentIsDefault = false) : TweakAction
 {
     // HKCU\Software\Policies is ACL-protected: only administrators may write there
     public override bool NeedsAdmin => Path.StartsWith("HKLM", StringComparison.OrdinalIgnoreCase)

@@ -90,6 +90,7 @@ export function cleanInvoke(method: string, params: unknown, o: CleanMockOptions
       return copy(s);
     }
     case 'processes.top': return copy(processes);
+    case 'processes.find': return copy(processes!.find(x => x.name.toLowerCase() === p.name?.toLowerCase()) ?? null);
     case 'processes.kill': {
       const i = processes!.findIndex(x => x.name === p.name);
       const g = processes![i];

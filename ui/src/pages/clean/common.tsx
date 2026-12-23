@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { stamp } from '../../components/Stamp';
 import { useReducedMotion } from '../../hooks/hooks';
+import { useDialog } from '../../hooks/useDialog';
 
 /** 1,4 ГБ · 620 МБ · 12 КБ */
 export function bytes(n: number): string {
@@ -27,24 +28,21 @@ export function Locked() {
   return <span className="cl-lock" title="Защита программы настраивается в разделе «Настройки». Системные ограничения действуют всегда."><span aria-hidden="true">🔒</span> Защищено</span>;
 }
 
-export function Confirm({ title, children, action, busy, onYes, onNo, note = 'Это не откатывается.' }: {
-  title: string; children: ReactNode; action: string; busy?: boolean; onYes: () => void; onNo: () => void; note?: string | null;
+/** While the work runs (busy) the question cannot be cancelled any more: a closed dialog would only look like a cancelled one. */
+export function Confirm({ title, children, action, busy, doing, onYes, onNo, note = 'Это не откатывается.', testId = 'cl-confirm' }: {
+  title: string; children: ReactNode; action: string; busy?: boolean; doing?: string; onYes: () => void; onNo: () => void; note?: string | null; testId?: string;
 }) {
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onNo(); };
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [onNo]);
+  const box = useDialog(onNo, busy);
   // a portal: the section's entrance animation would otherwise trap the fixed backdrop inside it
   return createPortal(
     <div className="tw-dialog-back" role="presentation">
-      <div className="tw-dialog card chamfer-lg" role="dialog" aria-modal="true" aria-labelledby="cl-confirm-title" data-testid="cl-confirm">
+      <div ref={box} tabIndex={-1} className="tw-dialog card chamfer-lg" role="dialog" aria-modal="true" aria-labelledby="cl-confirm-title" data-testid={testId}>
         <h3 className="card-title" id="cl-confirm-title">{title}</h3>
         {children}
         {note && <p className="cl-undo"><span aria-hidden="true">⚠</span> {note}</p>}
         <div className="tw-dialog-actions">
-          <button type="button" className="btn btn-crimson chamfer" disabled={busy} onClick={onYes}>{action}</button>
-          <button type="button" className="btn btn-ghost chamfer" onClick={onNo}>Отмена</button>
+          <button type="button" className="btn btn-crimson chamfer" disabled={busy} onClick={onYes}>{busy && doing ? doing : action}</button>
+          <button type="button" className="btn btn-ghost chamfer" disabled={busy} onClick={onNo}>Отмена</button>
         </div>
       </div>
     </div>,

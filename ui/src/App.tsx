@@ -11,6 +11,7 @@ import { HomePage } from './pages/HomePage';
 import { MonitorPage } from './pages/MonitorPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { StubPage } from './pages/StubPage';
+import { sessionOpened } from './pages/openSession';
 import { TweaksPage } from './pages/TweaksPage';
 import { CleanPage } from './pages/clean/CleanPage';
 import { DriversPage } from './pages/drivers/DriversPage';
@@ -49,6 +50,7 @@ export function App() {
 
   // once per start: e.g. old data that could not be moved yet — the user should hear it, not find it in a log
   useEffect(() => {
+    if (new URLSearchParams(location.search).has('warm')) return; // back from the tray: already said
     invoke<string | null>('app.notice').then(n => { if (n) stamp({ kanji: '告', title: 'Важно', text: n }, 15000); }).catch(() => {});
   }, []);
 
@@ -59,6 +61,7 @@ export function App() {
   }, []);
 
   const go = (id: TabId) => {
+    if (id !== 'games') sessionOpened(); // «Открыть разбор» was followed by another tab: no match waits any more
     if (id === tab) return;
     setTab(id);
     saveTab(id);

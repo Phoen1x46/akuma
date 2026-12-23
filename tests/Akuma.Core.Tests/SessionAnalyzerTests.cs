@@ -131,4 +131,37 @@ public class SessionAnalyzerTests
         Assert.Equal("20261208-183634-dota2", SessionAnalyzer.IdFor(Start, "Dota2.exe"));
         Assert.Equal("20261208-183634-game", SessionAnalyzer.IdFor(Start, "Игра.exe"));
     }
+
+    [Fact]
+    public void A_lasting_drop_does_not_hide_the_dips_inside_it()
+    {
+        // a menu at 240 FPS, then a match at 140 with two real dips
+        var frames = Run(60, 240).Concat(Run(300, 140)).Concat(Run(3, 50)).Concat(Run(300, 140)).Concat(Run(3, 50)).Concat(Run(300, 140));
+        var dips = Analyze(frames, Sensors(966)).Dips;
+        Assert.All(dips, d => Assert.InRange(d.Seconds, 1, 20));
+        Assert.Contains(dips, d => d.AtS is >= 358 and <= 361 && d.ToFps < 60);
+        Assert.Contains(dips, d => d.AtS is >= 661 and <= 664 && d.ToFps < 60);
+    }
+
+    [Fact]
+    public void A_frame_cap_is_not_a_cpu_limit()
+    {
+        // the game sleeps in its own limiter, and PresentMon counts that as CPU work
+        var r = Analyze(Run(60, 120, cpuShare: 0.98, gpuShare: 0.3).Concat(Run(300, 165, cpuShare: 0.98, gpuShare: 0.3)), Sensors(360));
+        Assert.True(r.Summary.CpuBoundPct < 5, $"cpu {r.Summary.CpuBoundPct}");
+        Assert.True(r.Summary.CappedPct > 95, $"capped {r.Summary.CappedPct}");
+        Assert.DoesNotContain("cpu-bound", r.Advice);
+        Assert.DoesNotContain("cpu", r.Advice);
+    }
+
+    [Fact]
+    public void A_real_cpu_limit_is_still_said()
+    {
+        var rnd = new Random(3);
+        var frames = Enumerable.Range(0, 300).SelectMany(_ => Run(1, rnd.Next(110, 160), cpuShare: 0.98, gpuShare: 0.3));
+        var r = Analyze(frames, Sensors(300));
+        Assert.True(r.Summary.CpuBoundPct > 95, $"cpu {r.Summary.CpuBoundPct}");
+        Assert.Equal(0, r.Summary.CappedPct);
+        Assert.Contains(r.Advice, a => a is "cpu" or "cpu-bound");
+    }
 }

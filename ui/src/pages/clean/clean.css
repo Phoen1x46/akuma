@@ -44,7 +44,7 @@
 .cl-main { display: grid; gap: 2px; min-width: 0; }
 .cl-name { font-family: var(--font-display); font-size: 16px; letter-spacing: 0.02em; overflow-wrap: anywhere; }
 .cl-count { margin-left: 8px; font-size: 12px; color: var(--muted); }
-.cl-sub { color: var(--ink-2); font-size: 12.5px; }
+.cl-sub { overflow-wrap: anywhere; color: var(--ink-2); font-size: 12.5px; }
 .cl-path { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cl-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 .cl-actions .btn { padding: 8px 14px; font-size: 12px; }

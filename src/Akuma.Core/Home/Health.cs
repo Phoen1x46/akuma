@@ -5,7 +5,15 @@ public sealed record HealthFacts(
     int? DriverProblems, double? SystemFreePct, long? JunkBytes, int? StartupEnabled, int? TweaksToApply, string? LastRank, DateTimeOffset? LastSessionAt)
 {
     /// <summary>Every source was read: only then is the score trusted for a seal.</summary>
-    public bool Complete => DriverProblems is not null && SystemFreePct is not null && JunkBytes is not null && StartupEnabled is not null && TweaksToApply is not null;
+    public bool Complete => Unread.Count == 0;
+
+    /// <summary>What Windows would not tell, for the user: «не удалось проверить» must not look like «всё в порядке».</summary>
+    public IReadOnlyList<string> Unread =>
+    [
+        .. DriverProblems is null ? ["устройства"] : (string[])[], .. SystemFreePct is null ? ["место на диске"] : (string[])[],
+        .. JunkBytes is null ? ["мусор"] : (string[])[], .. StartupEnabled is null ? ["автозагрузку"] : (string[])[],
+        .. TweaksToApply is null ? ["твики"] : (string[])[],
+    ];
 }
 
 /// <summary>One thing that gets in the way; Tab is where it is fixed.</summary>

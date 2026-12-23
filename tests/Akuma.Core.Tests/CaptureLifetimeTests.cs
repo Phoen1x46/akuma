@@ -75,4 +75,24 @@ public class CaptureLifetimeTests
             .WaitAsync(TimeSpan.FromSeconds(3));
         Assert.Equal(20, polls); // ended by the exit, not by the idle rule
     }
+
+    [Fact]
+    public async Task Another_game_in_front_ends_the_capture_of_the_one_left_behind()
+    {
+        using var capture = new CancellationTokenSource();
+        var stop = await CaptureLifetime.WatchAsync(() => false, () => true, capture, TimeSpan.FromMilliseconds(5), TimeSpan.FromSeconds(5), seenWindow: true,
+            otherGame: () => true, otherLimit: TimeSpan.FromMilliseconds(40)).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(CaptureStop.Idle, stop); // it may be recorded again when the player comes back to it
+        Assert.True(capture.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task A_short_look_at_another_game_does_not_end_the_capture()
+    {
+        using var capture = new CancellationTokenSource();
+        int polls = 0;
+        var stop = await CaptureLifetime.WatchAsync(() => ++polls > 40, () => true, capture, TimeSpan.FromMilliseconds(5), TimeSpan.FromSeconds(5), seenWindow: true,
+            otherGame: () => polls % 4 != 0, otherLimit: TimeSpan.FromSeconds(3)).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(CaptureStop.Exited, stop);
+    }
 }

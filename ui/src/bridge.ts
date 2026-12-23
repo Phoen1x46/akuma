@@ -9,8 +9,8 @@ export interface AppInfo {
   ramGb: number;
 }
 
-/** available: only the installed copy may start with Windows */
-export interface AutostartView { on: boolean; available: boolean }
+/** problem: why Akuma cannot start with Windows here (not installed, another account); null when it can */
+export interface AutostartView { on: boolean; problem: string | null }
 export interface AkumaUpdate { latest: string | null; newer: boolean }
 
 export interface GpuSnapshot {
@@ -65,6 +65,8 @@ export interface FrameSummary {
   rank: Rank;
   gpuBoundPct: number;
   cpuBoundPct: number;
+  /** share of frames held by an FPS cap; absent in matches recorded before 23.12.2026 */
+  cappedPct?: number;
 }
 
 /** A drop in FPS; cause codes: gpu-thermal, gpu-power, disk, ram, background, cpu, gpu, unknown. */
@@ -268,6 +270,8 @@ export interface DriversCheck {
 }
 export interface DriversInstall { restorePoint: RestorePoint; installed: number; failed: number; reboot: boolean }
 export interface NvidiaInstall { restorePoint: RestorePoint; started: boolean }
+/** What an install is doing, or how it ended while no page was open (note; at tells one end from another). */
+export interface DriversState { busy: boolean; progress: DriversProgress | null; launched: boolean; reboot: boolean; note: string | null; failed: boolean; at: number }
 export interface DriversProgress { source: 'nvidia' | 'wu'; stage: 'restore' | 'download' | 'install' | 'verify'; percent: number }
 
 // ── «NVIDIA» ──
@@ -318,6 +322,8 @@ export interface HealthView {
   seals: SealView[];
   newSeals: SealView[];
   checkedAt: string;
+  /** what Windows would not tell, in the accusative: «не удалось проверить …» */
+  unread: string[];
 }
 
 export const isHost = !!window.chrome?.webview;

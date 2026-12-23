@@ -24,18 +24,19 @@ public static class CleanCatalog
         string W(string s) => Path.Combine(p.Windows, s);
         string L(string s) => Path.Combine(p.LocalAppData, s);
         string P(string s) => Path.Combine(p.ProgramData, s);
+        string[] bases = [p.Windows, p.LocalAppData, p.ProgramData];
         return
         [
-            new("temp", IsTempFolder(p.Temp) ? [p.Temp] : [], Day, false),
-            new("wintemp", [W("Temp")], Day, true),
+            new("temp", IsTempFolder(p.Temp) ? [p.Temp] : [], Day, false, bases),
+            new("wintemp", [W("Temp")], Day, true, bases),
             new("shaders",
             [
                 L(@"NVIDIA\DXCache"), L(@"NVIDIA\GLCache"), P(@"NVIDIA Corporation\NV_Cache"), L("D3DSCache"),
                 L(@"AMD\DxCache"), L(@"AMD\DxcCache"), L(@"AMD\VkCache"), L(@"Intel\ShaderCache"),
-            ], TimeSpan.Zero, false),
-            new("updates", [W(@"SoftwareDistribution\Download")], Day, true),
-            new("dumps", [W("Minidump"), W("MEMORY.DMP"), L("CrashDumps")], TimeSpan.Zero, true),
-            new("reports", [P(@"Microsoft\Windows\WER\ReportArchive"), P(@"Microsoft\Windows\WER\ReportQueue")], TimeSpan.Zero, true),
+            ], TimeSpan.Zero, false, bases),
+            new("updates", [W(@"SoftwareDistribution\Download")], Day, true, bases),
+            new("dumps", [W("Minidump"), W("MEMORY.DMP"), L("CrashDumps")], TimeSpan.Zero, true, bases),
+            new("reports", [P(@"Microsoft\Windows\WER\ReportArchive"), P(@"Microsoft\Windows\WER\ReportQueue")], TimeSpan.Zero, true, bases),
         ];
     }
 }

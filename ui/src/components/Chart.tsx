@@ -27,7 +27,7 @@ export function Chart({ values, rgb, testId, label }: { values: (number | null)[
       scales: { x: { time: false, range: [-59, 0] }, y: { range: [0, 100] } },
       axes: [
         { ...axis, size: 26, gap: 6, grid: { show: false }, space: 70, values: (_u, ticks) => ticks.map(t => (t === 0 ? 'сейчас' : `${-t} с`)) },
-        { ...axis, size: 46, grid: { stroke: 'rgba(14,14,16,0.07)', width: 1 }, splits: () => [0, 25, 50, 75, 100], values: (_u, ticks) => ticks.map(t => `${t}%`) },
+        { ...axis, size: 46, grid: { stroke: 'rgba(128,128,128,0.14)', width: 1 }, splits: () => [0, 25, 50, 75, 100], values: (_u, ticks) => ticks.map(t => `${t}%`) },
       ],
       series: [
         {},

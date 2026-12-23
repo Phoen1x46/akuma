@@ -45,6 +45,7 @@ export function JunkSection() {
       stamp({ kanji: '浄', title: `Освобождено ${bytes(r.freed)}`, text: r.skipped > 0 ? `Пропущено занятых файлов: ${r.skipped}` : 'Ничего лишнего не осталось.' }, 7000);
       await scan(false);
     } catch (e) {
+      setAsk(false);
       fail(e);
     } finally {
       setBusy(false);
@@ -71,7 +72,7 @@ export function JunkSection() {
         <button type="button" className="btn btn-crimson chamfer" disabled={busy || total === 0} onClick={() => setAsk(true)}>Очистить выбранное</button>
       </div>
       {ask && (
-        <Confirm title="Удалить выбранное?" action="Очистить" busy={busy} onYes={clean} onNo={() => setAsk(false)}>
+        <Confirm title="Удалить выбранное?" action="Очистить" doing="Удаляю…" busy={busy} onYes={clean} onNo={() => setAsk(false)}>
           <p>Будет удалено примерно {bytes(total)}: {items.filter(x => picked.has(x.id)).map(x => `«${TEXT[x.id].title}»`).join(', ')}.</p>
         </Confirm>
       )}

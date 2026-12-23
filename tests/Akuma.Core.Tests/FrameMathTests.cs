@@ -107,4 +107,39 @@ public class FrameMathTests
         Assert.Equal("D", s.Rank);
         Assert.Empty(FrameMath.Buckets([]));
     }
+
+    [Fact]
+    public void A_whole_evening_does_not_overflow_the_average()
+    {
+        // 3.6 h at 165 FPS: int 1000 * 2_150_000 does not fit
+        var s = FrameMath.Summarize(Enumerable.Repeat(new Frame(1000.0 / 165, 1, 1, true), 2_150_000).ToList());
+        Assert.Equal(165, s.AvgFps, 1);
+        Assert.Equal("S", s.Rank);
+    }
+
+    [Fact]
+    public void Stutters_match_a_plain_median_of_the_last_60_frames()
+    {
+        var rnd = new Random(7);
+        var frames = Enumerable.Range(0, 20_000).Select(_ => new Frame(
+            rnd.Next(200) switch { 0 => 0, 1 => 1500, < 8 => 40 + rnd.NextDouble() * 80, _ => Math.Round(5 + rnd.NextDouble() * 6, 1) }, 0, 0, true)).ToList();
+        var expected = new List<int>();
+        var window = new List<double>();
+        bool inStutter = false;
+        for (int i = 0; i < frames.Count; i++)
+        {
+            double ms = frames[i].FrameMs;
+            if (ms <= 0 || ms > FrameMath.PauseMs) { inStutter = false; continue; }
+            var sorted = window.Order().ToList();
+            int n = sorted.Count;
+            double m = n == 0 ? 0 : n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2;
+            bool slow = n >= 10 && ms > Math.Max(2 * m, m + 10);
+            if (slow && !inStutter) expected.Add(i);
+            inStutter = slow;
+            if (n == 60) window.RemoveAt(0);
+            window.Add(ms);
+        }
+        Assert.NotEmpty(expected);
+        Assert.Equal(expected, FrameMath.StutterIndexes(frames));
+    }
 }

@@ -190,4 +190,43 @@ public sealed class CleanerTests : IDisposable
         Assert.False(all.Single(t => t.Id == "temp").NeedsAdmin);
         Assert.True(all.Single(t => t.Id == "updates").NeedsAdmin);
     }
+
+    [Fact]
+    public void Junction_above_a_root_is_not_followed()
+    {
+        var local = Directory.CreateDirectory(Path.Combine(_box, "Local")).FullName;
+        var elsewhere = Directory.CreateDirectory(Path.Combine(_box, "Elsewhere", "DxCache")).FullName;
+        var precious = Path.Combine(elsewhere, "precious.dll");
+        System.IO.File.WriteAllText(precious, "keep");
+        Link(Path.Combine(local, "AMD"), Path.Combine(_box, "Elsewhere"));
+        try
+        {
+            var shaders = CleanCatalog.For(new CleanPaths(Path.Combine(_box, "W"), local, Path.Combine(_box, "P"), Path.Combine(_box, "T"))).Single(t => t.Id == "shaders");
+            Assert.Equal(0, Cleaner.Scan(shaders, DateTime.UtcNow.AddMinutes(1)).Files);
+            Assert.Equal(0, Cleaner.Clean(shaders, DateTime.UtcNow.AddMinutes(1)).Deleted);
+            Assert.True(System.IO.File.Exists(precious));
+        }
+        finally { Directory.Delete(Path.Combine(local, "AMD")); }
+    }
+
+    [Fact]
+    public void A_profile_moved_to_another_place_by_a_junction_is_still_cleaned()
+    {
+        var real = Directory.CreateDirectory(Path.Combine(_box, "RealLocal", "AMD", "DxCache")).FullName;
+        System.IO.File.WriteAllText(Path.Combine(real, "old.bin"), "x");
+        var local = Path.Combine(_box, "Local");
+        Link(local, Path.Combine(_box, "RealLocal"));
+        try
+        {
+            var shaders = CleanCatalog.For(new CleanPaths(Path.Combine(_box, "W"), local, Path.Combine(_box, "P"), Path.Combine(_box, "T"))).Single(t => t.Id == "shaders");
+            Assert.Equal(1, Cleaner.Clean(shaders, DateTime.UtcNow.AddMinutes(1)).Deleted);
+        }
+        finally { Directory.Delete(local); }
+    }
+
+    static void Link(string link, string target)
+    {
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false })!;
+        p.WaitForExit();
+    }
 }

@@ -16,18 +16,40 @@ public sealed record LiveStatus(string Game, double Fps, double Low1Fps, int Sec
 /// The clock is read when frames arrive, so tests drive time with the frames themselves.
 /// <paramref name="inFront"/> says whether the game is the foreground window: frames drawn behind other windows
 /// (a borderless game keeps presenting while you browse) are one pause, not a long dip.
+/// <paramref name="elapsed"/> is a clock nobody can set back: the time of day may change during a match.
 /// </summary>
 public sealed class RecorderFlow(IFrameFeed feed, Func<double, SensorSample> sample, SessionStore store,
-    Func<DateTimeOffset> now, string? gpuName, Func<bool>? inFront = null)
+    Func<DateTimeOffset> now, string? gpuName, Func<bool>? inFront = null, Func<TimeSpan>? elapsed = null)
 {
     public const double MinSeconds = 60;
     const double LiveWindowMs = 60_000;
     static readonly TimeSpan FocusCheck = TimeSpan.FromMilliseconds(100);
+    /// <summary>A swapchain silent for this long is not the one on screen.</summary>
+    const double StaleSeconds = 2;
 
     public event Action<LiveStatus>? Live;
 
     /// <summary>PresentMon was refused (Akuma runs without administrator rights): no more attempts until restart.</summary>
     public bool AdminMissing { get; private set; }
+
+    readonly List<SessionRecord> _unsaved = [];
+
+    /// <summary>Matches the disk refused (no space, a locked folder), kept in memory for <see cref="SaveAgain"/>.</summary>
+    public int Unsaved => _unsaved.Count;
+
+    /// <summary>Tries the kept matches once more; returns those that are on disk now.</summary>
+    public IReadOnlyList<SessionRecord> SaveAgain()
+    {
+        var saved = _unsaved.Where(TrySave).ToList();
+        _unsaved.RemoveAll(saved.Contains);
+        return saved;
+    }
+
+    bool TrySave(SessionRecord record)
+    {
+        try { store.Save(record); return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
 
     /// <summary>One swapchain: its frames and when (seconds from the session start) its first and last frames arrived.</summary>
     sealed class Chain(double first)
@@ -36,80 +58,97 @@ public sealed class RecorderFlow(IFrameFeed feed, Func<double, SensorSample> sam
         public readonly double First = first;
         public double Last = first;
         /// <summary>Time drawn while the game was not in front, waiting to become one pause frame.</summary>
-        public double HiddenMs;
+        double _hiddenMs;
+        readonly List<Frame> _hidden = [];
+
+        public void Hide(Frame f)
+        {
+            _hiddenMs += Math.Max(0, f.FrameMs);
+            if (_hiddenMs <= FrameMath.PauseMs) _hidden.Add(f);
+        }
 
         public void Flush()
         {
-            if (HiddenMs <= 0) return;
-            Frames.Add(Pause(HiddenMs));
-            HiddenMs = 0;
+            if (_hiddenMs > FrameMath.PauseMs) Frames.Add(Pause(_hiddenMs));
+            else Frames.AddRange(_hidden); // the focus only blinked: a pause of a second would stretch the match
+            _hidden.Clear();
+            _hiddenMs = 0;
         }
     }
 
-    public async Task<SessionRecord?> RecordAsync(int pid, string game, string exe, CancellationToken ct)
+    public async Task<SessionRecord?> RecordAsync(int pid, string game, string exe, CancellationToken ct, string? path = null)
     {
         if (AdminMissing) return null;
 
-        var chains = new Dictionary<string, Chain>();
+        var chains = new List<Chain>();
+        var current = new Dictionary<string, Chain>(); // by swapchain address
         var sensors = new List<SensorSample>();
+        var clock = elapsed ?? (() => now() - DateTimeOffset.UnixEpoch);
         DateTimeOffset? start = null;
-        var lastTick = DateTimeOffset.MinValue;
-        var lastFocusCheck = DateTimeOffset.MinValue;
+        TimeSpan zero = default, lastTick = default, lastFocusCheck = TimeSpan.MinValue;
+        double lastFrame = 0;
         bool focused = true;
 
         var result = await feed.RunAsync(pid, (name, frame) =>
         {
-            var t = now();
-            if (start is null) (start, lastTick) = (t, t);
-            double sec = (t - start.Value).TotalSeconds;
-            if (!chains.TryGetValue(name, out var chain)) chains[name] = chain = new Chain(sec);
-            chain.Last = sec;
+            var t = clock();
+            if (start is null) (start, zero, lastTick) = (now(), t, t);
+            double sec = (t - zero).TotalSeconds;
+            // Windows gives the address of a closed swapchain to a new one: it is another chain if somebody else drew meanwhile
+            if (!current.TryGetValue(name, out var chain) || sec - chain.Last > StaleSeconds && lastFrame > chain.Last)
+                chains.Add(current[name] = chain = new Chain(sec));
+            chain.Last = lastFrame = sec;
 
-            if (inFront is not null && t - lastFocusCheck >= FocusCheck) (focused, lastFocusCheck) = (inFront(), t);
+            if (inFront is not null && (lastFocusCheck == TimeSpan.MinValue || t - lastFocusCheck >= FocusCheck)) (focused, lastFocusCheck) = (inFront(), t);
             if (focused) { chain.Flush(); chain.Frames.Add(frame); }
-            else chain.HiddenMs += Math.Max(0, frame.FrameMs);
+            else chain.Hide(frame);
 
             if (t - lastTick < TimeSpan.FromSeconds(1)) return;
             lastTick = t;
             sensors.Add(sample(sec) with { T = sec });
-            Live?.Invoke(LiveOf(game, Largest(chains).Frames, sec));
+            // the main chain of those still drawing: after a change of resolution the old one is longer, but dead
+            var live = chains.Where(c => sec - c.Last <= StaleSeconds).MaxBy(c => c.Frames.Count)!;
+            Live?.Invoke(LiveOf(game, live.Frames, sec));
         }, ct);
 
         if (result == FeedResult.NeedsAdmin) AdminMissing = true;
         if (start is null || chains.Count == 0) return null;
 
-        foreach (var c in chains.Values) c.Flush();
-        var (frames, offset) = Join(chains.Values);
-        chains.Clear(); // the joined list holds the frames now: the chains' copies can go before the analysis needs memory
+        foreach (var c in chains) c.Flush();
+        if (chains.All(c => c.Frames.Count == 0)) return null;
+        var (frames, offset) = Join(chains);
+        chains.Clear(); current.Clear(); // the joined list holds the frames now: the chains' copies can go before the analysis needs memory
         if (FrameMath.PlaySeconds(frames) < MinSeconds) return null; // a plain sum, not a second full analysis
         // the session starts with its first chain: sensors move onto that timeline
         var aligned = sensors.Select(s => s with { T = s.T - offset }).Where(s => s.T >= 0).ToList();
-        var record = SessionAnalyzer.Analyze(game, exe, start.Value.AddSeconds(offset), frames, aligned, gpuName);
-        store.Save(record);
-        return record;
+        var record = SessionAnalyzer.Analyze(game, exe, start.Value.AddSeconds(offset), frames, aligned, gpuName) with { ExePath = path };
+        if (TrySave(record)) return record;
+        _unsaved.Add(record);
+        return null;
     }
 
     static Frame Pause(double ms) => new(Math.Max(ms, FrameMath.PauseMs + 1), 0, 0, false);
 
-    static Chain Largest(Dictionary<string, Chain> chains) => chains.Values.MaxBy(c => c.Frames.Count)!;
-
     /// <summary>
     /// The game's frames: the set of chains that do not overlap in time with the most frames in total.
     /// An overlay drawing alongside the game is left out; a swapchain recreated after a resolution change continues
-    /// the session, with the gap between them as a pause. Returns the frames and the first chain's start (s).
+    /// the session, with the gap between them as a pause; one with under 1 % of the frames is not the game. Returns the frames and the first chain's start (s).
     /// </summary>
     static (List<Frame> Frames, double Offset) Join(IEnumerable<Chain> all)
     {
-        var chains = all.Where(c => c.Frames.Count > 0).OrderBy(c => c.Last).ToList();
-        var best = new (int Count, List<Chain> Seq)[chains.Count];
+        double least = all.Sum(c => (double)c.Frames.Count) / 100;
+        var chains = all.Where(c => c.Frames.Count > 0 && c.Frames.Count >= least).OrderBy(c => c.Last).ToList();
+        if (chains.Count == 0) chains = [all.MaxBy(c => c.Frames.Count)!];
+        var best = new (int Count, int Before)[chains.Count];
         for (int i = 0; i < chains.Count; i++)
         {
-            best[i] = (chains[i].Frames.Count, [chains[i]]);
+            best[i] = (chains[i].Frames.Count, -1);
             for (int j = 0; j < i; j++)
                 if (chains[j].Last <= chains[i].First && best[j].Count + chains[i].Frames.Count > best[i].Count)
-                    best[i] = (best[j].Count + chains[i].Frames.Count, [.. best[j].Seq, chains[i]]);
+                    best[i] = (best[j].Count + chains[i].Frames.Count, j);
         }
-        var seq = best.MaxBy(b => b.Count).Seq;
+        var seq = new List<Chain>();
+        for (int i = Array.IndexOf(best, best.MaxBy(b => b.Count)); i >= 0; i = best[i].Before) seq.Insert(0, chains[i]);
 
         var frames = new List<Frame>(seq.Sum(c => c.Frames.Count) + seq.Count);
         for (int k = 0; k < seq.Count; k++)
@@ -133,8 +172,9 @@ public sealed class RecorderFlow(IFrameFeed feed, Func<double, SensorSample> sam
         int lastSecondCount = 0;
         while (i > 0 && ms < LiveWindowMs)
         {
-            var f = frames[--i];
-            if (f.FrameMs > FrameMath.PauseMs) break;
+            var f = frames[i - 1];
+            if (f.FrameMs > FrameMath.PauseMs) break; // a pause is not a slow frame
+            i--;
             ms += f.FrameMs;
             if (lastSecondMs < 1000) { lastSecondMs += f.FrameMs; lastSecondCount++; }
         }
