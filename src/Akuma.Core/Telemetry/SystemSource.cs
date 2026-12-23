@@ -23,7 +23,7 @@ public sealed class SystemSource : ISystemSource, IDisposable
     {
         _query.Collect();
 
-        var load = _utility?.Value() ?? _processorTime?.Value();
+        var load = Load(_utility?.Value() ?? _processorTime?.Value());
         var perf = _performance?.Value(allowOver100: true);
         var freq = _frequency?.Value();
         double? clock = perf is { } p && freq is { } f ? p * f / 100 : freq;
@@ -39,6 +39,12 @@ public sealed class SystemSource : ISystemSource, IDisposable
 
         return new SystemReading(Round(load), Round(clock, 0), Math.Round(used, 1), Math.Round(total, 1), Round(disk));
     }
+
+    /// <summary>
+    /// «Processor Utility» counts turbo as extra work: a fully busy CPU at 114 % of its base clock reads 114 %, and PDH does not
+    /// cap it. Task Manager shows 100 % then, and so does Akuma.
+    /// </summary>
+    internal static double? Load(double? pct) => pct is { } p ? Math.Clamp(p, 0, 100) : null;
 
     public void Dispose() => _query.Dispose();
 

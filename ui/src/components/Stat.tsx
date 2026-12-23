@@ -30,7 +30,8 @@ function RollingNumber({ value, digits }: { value: number; digits: number }) {
     const start = performance.now();
     let raf = 0;
     const step = (now: number) => {
-      const k = Math.min(1, (now - start) / 200);
+      // a frame's time may be earlier than start (a busy PC): below 0 the easing would shoot past the old value
+      const k = Math.max(0, Math.min(1, (now - start) / 200));
       shown.current = from + (value - from) * (1 - (1 - k) ** 3);
       el.textContent = formatNumber(shown.current, digits);
       if (k < 1) raf = requestAnimationFrame(step);

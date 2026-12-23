@@ -45,3 +45,22 @@ test('charts are drawn', async ({ page }) => {
   await expect(page.getByTestId('chart-cpu').locator('canvas')).toHaveCount(1);
   await expect(page.getByTestId('chart-gpu').locator('canvas')).toHaveCount(1);
 });
+
+test('a late frame does not make the number shoot past its values', async ({ page }) => {
+  // on a busy PC the frame time handed to the animation is older than the moment it was started
+  await page.addInitScript(() => {
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = cb => raf(t => cb(t - 100));
+  });
+  await openMonitor(page);
+  const seen = await page.getByTestId('stat-cpu').evaluate(el => new Promise<number[]>(done => {
+    const values: number[] = [];
+    const watch = new MutationObserver(() => values.push(parseFloat(el.textContent!.replace('−', '-').replace(',', '.'))));
+    watch.observe(el, { childList: true, characterData: true, subtree: true });
+    setTimeout(() => { watch.disconnect(); done(values); }, 5000);
+  }));
+  expect(seen.length).toBeGreaterThan(5);
+  // the mock load moves between 12 and 36 %
+  expect(Math.min(...seen)).toBeGreaterThanOrEqual(12);
+  expect(Math.max(...seen)).toBeLessThanOrEqual(36);
+});

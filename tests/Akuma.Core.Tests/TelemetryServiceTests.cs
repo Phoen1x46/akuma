@@ -21,6 +21,12 @@ public class TelemetryServiceTests
         }
     }
 
+    [Theory]
+    [InlineData(111.4, 100.0)]
+    [InlineData(63.2, 63.2)]
+    [InlineData(null, null)]
+    public void Cpu_load_never_goes_over_100(double? counter, double? shown) => Assert.Equal(shown, SystemSource.Load(counter));
+
     [Fact]
     public void Uses_fallback_when_primary_returns_null()
     {

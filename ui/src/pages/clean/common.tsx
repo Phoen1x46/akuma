@@ -62,7 +62,7 @@ export function useCountUp(value: number, ms = 700): number {
     const from = shown;
     const start = performance.now();
     const step = (now: number) => {
-      const k = Math.min(1, (now - start) / ms);
+      const k = Math.max(0, Math.min(1, (now - start) / ms)); // see RollingNumber in Stat.tsx
       setShown(from + (value - from) * (1 - (1 - k) ** 3));
       if (k < 1) raf = requestAnimationFrame(step);
     };
