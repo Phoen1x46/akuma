@@ -19,6 +19,8 @@ public static class CleanCatalog
         Path.GetFileName(path.TrimEnd('\\', '/')) is { } name
         && (name.Equals("Temp", StringComparison.OrdinalIgnoreCase) || name.Equals("Tmp", StringComparison.OrdinalIgnoreCase));
 
+    static bool Inside(string path, string folder) => folder.Length > 0 && path.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+
     public static IReadOnlyList<CleanTarget> For(CleanPaths p)
     {
         string W(string s) => Path.Combine(p.Windows, s);
@@ -27,7 +29,7 @@ public static class CleanCatalog
         string[] bases = [p.Windows, p.LocalAppData, p.ProgramData];
         return
         [
-            new("temp", IsTempFolder(p.Temp) ? [p.Temp] : [], Day, false, bases),
+            new("temp", IsTempFolder(p.Temp) && !Inside(p.Temp, p.Windows) && !Inside(p.Temp, p.ProgramData) ? [p.Temp] : [], Day, false, bases),
             new("wintemp", [W("Temp")], Day, true, bases),
             new("shaders",
             [

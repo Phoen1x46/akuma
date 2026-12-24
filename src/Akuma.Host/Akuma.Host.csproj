@@ -15,16 +15,13 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- the WebView2 package also ships a WPF control whose WindowsBase reference conflicts; we only use the WinForms control -->
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
-    <!-- runs elevated: DOTNET_STARTUP_HOOKS from the user's environment must not load code into it -->
+    <!-- runs elevated: DOTNET_STARTUP_HOOKS from the user's environment must not load code into it (the launcher clears it too) -->
     <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
-  <!-- Release runs elevated (services, registry, drivers); Debug stays asInvoker so development does not spam UAC -->
-  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+  <PropertyGroup>
+    <!-- asInvoker: administrator rights are asked for by the native launcher (src/Akuma.Launcher), which clears the environment first -->
     <ApplicationManifest>app.manifest</ApplicationManifest>
-  </PropertyGroup>
-  <PropertyGroup Condition="'$(Configuration)'!='Release'">
-    <ApplicationManifest>app.debug.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>

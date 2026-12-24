@@ -72,8 +72,13 @@ public static class Cleaner
         foreach (var b in (bases ?? []).Select(b => b.TrimEnd('\\')).Where(b => b.Length > 0))
             if (root.StartsWith(b + "\\", StringComparison.OrdinalIgnoreCase))
                 return HandleDelete.RealPath(b) is { } real && rootFinal.Equals(Path.Combine(real, root[(b.Length + 1)..].TrimEnd('\\')), StringComparison.OrdinalIgnoreCase);
-        return true;
+        // TEMP is a variable any program can change for the user: it must not lead an administrator into folders only they may write to
+        return !AdminFolders.Select(Environment.GetFolderPath).Where(p => p.Length > 0).Select(p => HandleDelete.RealPath(p) ?? p)
+            .Any(p => rootFinal.StartsWith(p.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
     }
+
+    static readonly Environment.SpecialFolder[] AdminFolders =
+        [Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.Windows, Environment.SpecialFolder.CommonApplicationData];
 
     static readonly EnumerationOptions Options = new() { IgnoreInaccessible = true, AttributesToSkip = 0, RecurseSubdirectories = false };
 

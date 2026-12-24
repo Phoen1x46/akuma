@@ -169,6 +169,8 @@ public sealed class CleanerTests : IDisposable
     [InlineData("C:\\Users\\u")]
     [InlineData("D:\\")]
     [InlineData("C:\\Users\\u\\Downloads")]
+    [InlineData("W\\Something\\Temp")]
+    [InlineData("P\\Something\\Temp")]
     public void Temp_that_is_not_a_temp_folder_is_not_cleaned(string temp) =>
         Assert.Empty(CleanCatalog.For(new CleanPaths("W", "L", "P", temp)).Single(t => t.Id == "temp").Roots);
 
@@ -178,6 +180,15 @@ public sealed class CleanerTests : IDisposable
     [InlineData("D:\\tmp\\")]
     public void Usual_temp_folders_are_cleaned(string temp) =>
         Assert.Single(CleanCatalog.For(new CleanPaths("W", "L", "P", temp)).Single(t => t.Id == "temp").Roots);
+
+    [Fact]
+    public void Temp_pointed_into_program_files_is_not_cleaned()
+    {
+        // only looks: a real folder every Windows has, through the same door an administrator's cleaning takes
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Common Files");
+        Assert.True(Directory.Exists(root));
+        Assert.Equal(0, Cleaner.Scan(new CleanTarget("temp", [root], TimeSpan.Zero, false, ["W", "L", "P"]), DateTime.UtcNow.AddDays(1)).Files);
+    }
 
     [Fact]
     public void Catalog_has_exact_targets()

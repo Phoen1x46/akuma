@@ -11,14 +11,18 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+#if !DEBUG
+        // app\Akuma.exe was started by itself, without the launcher that asks for administrator rights and clears the environment
+        if (!Environment.IsPrivilegedProcess && Environment.GetEnvironmentVariable("AKUMA_LAUNCHED") is null) return StartLauncher(args);
+        Akuma.Core.Setup.WindowsFolders.SetVariables(); // before anything asks where a folder is
+#endif
         // before the install window too: its errors also reach the user in Russian, not as the stock English dialog
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => ErrorLog.Report(e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => ErrorLog.Write(e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => { ErrorLog.Write(e.Exception); e.SetObserved(); };
         ApplicationConfiguration.Initialize();
-        // %ProgramData% is found through %SystemDrive%, which an ordinary program can change for the user
-        Environment.SetEnvironmentVariable("SystemDrive", Path.GetPathRoot(Environment.SystemDirectory)!.TrimEnd('\\'));
+        JoinTaskbar();
         WebViewLoader.Prepare();
         if (args.Contains("--uninstall")) return SetupFlow.Uninstall();
 #if DEBUG
@@ -46,13 +50,43 @@ internal static class Program
 
         if (!WebView2Available())
         {
-            OfferWebView2("Для работы Akuma нужен компонент Microsoft Edge WebView2.");
+            OfferWebView2("Для работы Akuma нужен компонент Microsoft Edge WebView2, установленный для всех пользователей этого ПК.\n\n" +
+                "Скачай установщик с сайта Microsoft, нажми на него правой кнопкой → «Запуск от имени администратора», а потом снова открой Akuma.");
             return 1;
         }
 
         Application.Run(new MainForm(activate, startHidden: args.Contains(Akuma.Core.Setup.Autostart.TrayArgument)));
         return 0;
     }
+
+    private static int StartLauncher(string[] args)
+    {
+        var launcher = Akuma.Core.Setup.Installer.LauncherOf(Environment.ProcessPath!);
+        if (launcher == Environment.ProcessPath)
+        {
+            MessageBox.Show("Эту программу запускает Akuma.exe из папки выше, но его там нет. Распакуй архив целиком и запусти его.", "Akuma",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return 1;
+        }
+        var start = new System.Diagnostics.ProcessStartInfo(launcher) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(launcher)! };
+        foreach (var a in args) start.ArgumentList.Add(a);
+        try { System.Diagnostics.Process.Start(start)?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception) { return 1; } // the user said «Нет» to Windows
+        return 0;
+    }
+
+    /// <summary>
+    /// The window belongs to app\Akuma.exe, but shortcuts and pinned icons lead to Akuma.exe above it. Under the name Windows
+    /// itself gives that file, the window joins them on the taskbar instead of standing next to them as another program.
+    /// </summary>
+    private static void JoinTaskbar()
+    {
+        if (Akuma.Core.Setup.Installer.IsInstalledCopy(Environment.ProcessPath!, Akuma.Core.Setup.SetupPaths.Machine()))
+            SetCurrentProcessExplicitAppUserModelID(@"{6D809377-6AF0-444B-8957-A3773F02200E}\Akuma\Akuma.exe"); // {…} is Program Files
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int SetCurrentProcessExplicitAppUserModelID(string id);
 
     /// <summary>
     /// Another Akuma is running (maybe hidden in the tray): asks it to show itself. True when nobody answered and it has ended —
@@ -85,7 +119,9 @@ internal static class Program
 
     private static bool WebView2Available()
     {
-        try { return !string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString()); }
+        var folder = WebViewRuntime.Folder();
+        if (folder is null && Environment.IsPrivilegedProcess) return false;
+        try { return !string.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString(folder)); }
         catch (WebView2RuntimeNotFoundException) { return false; }
     }
 }

@@ -23,7 +23,8 @@ internal static class HostApi
             Akuma.Core.Drivers.DownloadFolder.Prepare(guardDir);
             guardsReady = true;
             var old = Path.Combine(DataFolder.Old, "protected.json");   // 0.9.x kept the list in the user's profile
-            // only on the very first run: later on, any program could plant that file and wipe the protection list with it
+            // only on the very first run: later on, any program could plant that file and wipe the protection list with it.
+            // It is left where it is: that folder may be a link by now, and an administrator would delete a file somewhere else
             if (DataFolder.FirstRun && !File.Exists(guards) && File.Exists(old))
             {
                 try
@@ -32,7 +33,6 @@ internal static class HostApi
                     ProtectedNames.Save(guards, ProtectedNames.Current);
                 }
                 catch (InvalidOperationException ex) { ErrorLog.Write(ex); guardProblem = "Старый список защиты был повреждён — действуют стандартные правила."; }
-                File.Delete(old); // copied, or unreadable: either way not retried on every start
             }
             try { ProtectedNames.Load(guards); }
             catch (InvalidOperationException ex)

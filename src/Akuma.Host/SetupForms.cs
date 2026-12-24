@@ -4,7 +4,7 @@ using Akuma.Core.Setup;
 namespace Akuma.Host;
 
 /// <summary>
-/// Installing and uninstalling Akuma. Runs before the main window: the Release exe started from anywhere but
+/// Installing and uninstalling Akuma. Runs before the main window: the Release build started from anywhere but
 /// Program Files offers to install itself; «Удалить» in Windows «Приложения» runs Akuma.exe --uninstall.
 /// </summary>
 internal static class SetupFlow
@@ -12,7 +12,7 @@ internal static class SetupFlow
     static readonly string DataDir = DataFolder.Root;
     // everything Akuma kept: this user's data, the 0.9.x folder, the NVIDIA download and the protection list
     // (the 0.9.x folder is removed separately: see RemoveOldData)
-    static string[] DataDirs => [DataFolder.Root, Path.Combine(DataFolder.Shared, "downloads"), Path.Combine(DataFolder.Shared, "guard"), Path.Combine(DataFolder.Shared, "bin")];
+    static string[] DataDirs => [DataFolder.Root, DataFolder.SpareOfUser, Path.Combine(DataFolder.Shared, "downloads"), Path.Combine(DataFolder.Shared, "guard"), Path.Combine(DataFolder.Shared, "bin")];
 
     static string VersionText(Version v) => $"{v.Major}.{v.Minor}.{v.Build}";
     static Version Current => typeof(SetupFlow).Assembly.GetName().Version ?? new(0, 0, 0);
@@ -23,10 +23,12 @@ internal static class SetupFlow
         if (!Mutex.TryOpenExisting(Program.InstanceMutex, out var running))
         {
             // the mutex is per sign-in: Akuma of another user who is signed in too shows up only among the processes
-            var exe = SetupPaths.Machine().Exe;
+            var paths = SetupPaths.Machine();
+            using var own = Process.GetCurrentProcess();
             foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Installer.ExeName)))
                 using (p)
-                    if (p.Id != Environment.ProcessId && exe.Equals(Akuma.Core.Games.WindowsProbe.ImagePath((uint)p.Id), StringComparison.OrdinalIgnoreCase))
+                    // in this very session there may be the launcher, waiting for this window
+                    if (p.SessionId != own.SessionId && Akuma.Core.Games.WindowsProbe.ImagePath((uint)p.Id) is { } path && Installer.IsInstalledCopy(path, paths))
                         return "Akuma запущена у другого пользователя Windows — закрой её там и нажми «Повторить»";
             return null;
         }
@@ -36,7 +38,8 @@ internal static class SetupFlow
 
     static void Start(SetupPaths p)
     {
-        try { Process.Start(new ProcessStartInfo(p.Exe) { UseShellExecute = true, WorkingDirectory = p.InstallDir })?.Dispose(); }
+        // not through the shell: it asks the user's registry how to open an .exe, and any program may have written an answer there
+        try { Process.Start(new ProcessStartInfo(p.Exe) { UseShellExecute = false, WorkingDirectory = p.InstallDir })?.Dispose(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
         {
             ErrorLog.Write(ex);
@@ -110,6 +113,9 @@ internal static class SetupFlow
                             dataLeft = dir;
                         }
                     }
+                if (withData)
+                    try { Directory.Delete(DataFolder.Spare); } // only an empty one: another user's data may be there
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }));
         if (form.ShowDialog() == DialogResult.OK && !preview)
             MessageBox.Show(dataLeft is null ? "Akuma удалена." : $"Akuma удалена. Часть данных была занята — удали папку вручную: {dataLeft}",

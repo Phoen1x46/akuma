@@ -66,7 +66,7 @@ internal sealed class MainForm : Form
             ErrorLog.Write(ex);
             Hide();
             Program.OfferWebView2("Не удалось запустить встроенный браузер Microsoft Edge WebView2 — скорее всего, он устарел. " +
-                                  "Обновите его и запустите Akuma снова.");
+                                  "Обнови его и запусти Akuma снова.");
             ExitApp();
         }
     }

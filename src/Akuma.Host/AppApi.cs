@@ -14,7 +14,7 @@ internal static class AppApi
     public sealed record UpdateView(string? Latest, bool Newer);
 
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 1 << 20 };
-    static readonly string Exe = Environment.ProcessPath!;
+    static readonly string Exe = Installer.LauncherOf(Environment.ProcessPath!);
 
     static readonly string? OtherUser = Akuma.Core.SystemInfo.SessionUser.Other();
 
@@ -24,7 +24,8 @@ internal static class AppApi
           $"автозагрузка и очистка относятся к «{Environment.UserName}». Автозапуск Akuma в таком режиме не работает.";
 
     static AutostartView View() => new(Autostart.IsOn(Environment.UserName, Exe),
-        !Installer.IsInstalledCopy(Exe, SetupPaths.Machine()) ? "Работает у установленной Akuma. Сейчас программа запущена без установки."
+        // only the launcher: a task that started app\Akuma.exe itself would bring the user's variables back in
+        !Exe.Equals(SetupPaths.Machine().Exe, StringComparison.OrdinalIgnoreCase) ? "Работает у установленной Akuma. Сейчас программа запущена без установки."
         : OtherUser is not null ? $"Не работает, пока в Windows входит «{OtherUser}», а Akuma запускается от имени «{Environment.UserName}»."
         : null);
 

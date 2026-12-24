@@ -80,7 +80,7 @@ public static class ProtectedNames
     public static bool IsProtectedCommand(string? command)
     {
         if (string.IsNullOrWhiteSpace(command)) return false;
-        var c = Environment.ExpandEnvironmentVariables(command);
+        var c = Background.UserVariables.Expand(command);
         return c.Split(['\\', '/', '"'], StringSplitOptions.RemoveEmptyEntries).Any(IsProtected)
             || Words(c).Any(IsProtected)
             // «C:\Apps\My Tunnel.exe --min» without quotes: the name with a space ends at .exe, not at the space

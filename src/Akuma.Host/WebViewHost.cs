@@ -24,6 +24,7 @@ internal sealed class WebViewHost
     private readonly Control _parent;
     private readonly BridgeRouter _router;
     private CoreWebView2Environment? _env;
+    private string? _runtime; // the folder _env was made for
     private WebView2? _view;
     private bool _creating;
     private bool _navigatedOnce;
@@ -47,7 +48,13 @@ internal sealed class WebViewHost
         WebView2? view = null;
         try
         {
-            _env ??= await CoreWebView2Environment.CreateAsync(null, UserDataFolder);
+            // Edge updates itself while Akuma sits in the tray for days, and the folder of the old version goes
+            if (_env is null || (_runtime is not null && !WebViewRuntime.Works(_runtime)))
+            {
+                _runtime = WebViewRuntime.Folder();
+                if (_runtime is null && Environment.IsPrivilegedProcess) throw new WebView2RuntimeNotFoundException(); // as at start
+                _env = await CoreWebView2Environment.CreateAsync(_runtime, UserDataFolder);
+            }
             view = new WebView2
             {
                 Dock = DockStyle.Fill,

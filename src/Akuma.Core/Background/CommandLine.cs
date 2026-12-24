@@ -6,7 +6,7 @@ public static class CommandLine
     public static string? ExePath(string? command)
     {
         if (string.IsNullOrWhiteSpace(command)) return null;
-        var c = Environment.ExpandEnvironmentVariables(command.Trim());
+        var c = UserVariables.Expand(command.Trim());
         if (c.StartsWith('"'))
         {
             int close = c.IndexOf('"', 1);

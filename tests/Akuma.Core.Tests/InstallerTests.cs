@@ -15,21 +15,35 @@ public sealed class InstallerTests : IDisposable
     readonly string _root = Path.Combine(Path.GetTempPath(), "akuma-setup-" + Guid.NewGuid().ToString("N"));
     readonly SetupPaths _p;
     readonly FakeEntry _entry = new();
-    readonly string _source;
+    readonly string _launcher, _source; // the unpacked archive: Akuma.exe and app\Akuma.exe
 
     public InstallerTests()
     {
         _p = new(Path.Combine(_root, "Program Files", "Akuma"), Path.Combine(_root, "Start Menu"), Path.Combine(_root, "Desktop"));
         Directory.CreateDirectory(_p.StartMenuDir);
         Directory.CreateDirectory(_p.DesktopDir);
-        _source = Path.Combine(_root, "Downloads", "Akuma.exe");
+        _launcher = Path.Combine(_root, "Downloads", "Akuma.exe");
+        _source = Path.Combine(_root, "Downloads", "app", "Akuma.exe");
         Directory.CreateDirectory(Path.GetDirectoryName(_source)!);
+        File.WriteAllText(_launcher, "new launcher");
         File.WriteAllText(_source, "new build");
     }
 
     public void Dispose() => Directory.Delete(_root, true);
 
     string Exe => Path.Combine(_p.InstallDir, "Akuma.exe");
+    string App => Path.Combine(_p.InstallDir, "app", "Akuma.exe");
+
+    static readonly string Old = "old build" + new string(' ', 6 << 20);
+
+    /// <summary>Akuma up to 24.12.2026: one big Akuma.exe, no app folder.</summary>
+    void InstallOldSingleExe()
+    {
+        Directory.CreateDirectory(_p.InstallDir);
+        File.WriteAllText(Exe, Old);
+        File.SetLastWriteTimeUtc(Exe, DateTime.UtcNow.AddDays(-1));
+        _entry.Write(new Dictionary<string, object> { ["DisplayVersion"] = "0.9.6" });
+    }
 
     [Fact]
     public void Decide_install_update_open()
@@ -51,6 +65,7 @@ public sealed class InstallerTests : IDisposable
     public void Installed_copy_is_recognized()
     {
         Assert.True(Installer.IsInstalledCopy(Exe.ToUpperInvariant(), _p));
+        Assert.True(Installer.IsInstalledCopy(App, _p));
         Assert.False(Installer.IsInstalledCopy(_source, _p));
     }
 
@@ -58,7 +73,8 @@ public sealed class InstallerTests : IDisposable
     public void Install_copies_and_writes_entry()
     {
         Installer.Install(_source, _p, desktop: true, "0.8.0", _entry);
-        Assert.Equal("new build", File.ReadAllText(Exe));
+        Assert.Equal("new launcher", File.ReadAllText(Exe));
+        Assert.Equal("new build", File.ReadAllText(App));
         var v = _entry.Values!;
         Assert.Equal("Akuma", v["DisplayName"]);
         Assert.Equal("0.8.0", v["DisplayVersion"]);
@@ -75,24 +91,72 @@ public sealed class InstallerTests : IDisposable
     [Fact]
     public void Install_over_older_replaces()
     {
-        Directory.CreateDirectory(_p.InstallDir);
-        File.WriteAllText(Exe, "old build");
-        Installer.Install(_source, _p, desktop: false, "0.8.0", _entry);
-        Assert.Equal("new build", File.ReadAllText(Exe));
-        Assert.Empty(Directory.GetFiles(_p.InstallDir, "*.new"));
+        InstallOldSingleExe();
+        Installer.Install(_source, _p, desktop: false, "0.9.6", _entry);
+        Assert.Equal("new launcher", File.ReadAllText(Exe));
+        Assert.Equal("new build", File.ReadAllText(App));
+        Assert.Empty(Directory.GetFiles(_p.InstallDir, "*.new", SearchOption.AllDirectories));
     }
 
     [Fact]
     public void Install_over_a_running_copy_says_so()
     {
-        Directory.CreateDirectory(_p.InstallDir);
-        File.WriteAllText(Exe, "old build");
-        using (File.Open(Exe, FileMode.Open, FileAccess.Read, FileShare.Read)) // a running exe is open like this
+        Installer.Install(_source, _p, false, "0.8.0", _entry);
+        _entry.Values = null;
+        File.WriteAllText(_source, "newer build");
+        File.WriteAllText(_launcher, "newer launcher");
+        using (File.Open(App, FileMode.Open, FileAccess.Read, FileShare.Read)) // a running exe is open like this
         {
             var ex = Assert.Throws<InvalidOperationException>(() => Installer.Install(_source, _p, false, "0.8.0", _entry));
             Assert.Equal("Akuma сейчас запущена — закрой её (значок в трее → «Выход») и нажми «Повторить»", ex.Message);
         }
         Assert.Null(_entry.Values);
+        Assert.Equal(("new launcher", "new build"), (File.ReadAllText(Exe), File.ReadAllText(App))); // the installed pair is untouched
+        Assert.Empty(Directory.GetFiles(_p.InstallDir, "*.new", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public void Update_over_a_running_old_single_exe_can_be_repeated()
+    {
+        InstallOldSingleExe();
+        using (File.Open(Exe, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.Throws<InvalidOperationException>(() => Installer.Install(_source, _p, false, "0.9.6", _entry));
+        Assert.Equal(Old, File.ReadAllText(Exe)); // still works as it did
+        Assert.Equal("0.9.6", Installer.InstalledVersion(_p, _entry));
+        Assert.True(Installer.IsNewerBuild(_source, _p)); // and the update is offered again
+        Installer.Install(_source, _p, false, "0.9.6", _entry);
+        Assert.Equal(("new launcher", "new build"), (File.ReadAllText(Exe), File.ReadAllText(App)));
+        Assert.False(Installer.IsNewerBuild(_source, _p));
+    }
+
+    [Fact]
+    public void Newer_build_looks_at_both_files()
+    {
+        InstallOldSingleExe();
+        Assert.Equal("0.9.6", Installer.InstalledVersion(_p, _entry)); // recognized without the app folder
+        Assert.True(Installer.IsNewerBuild(_source, _p)); // the single exe has no app folder
+        Installer.Install(_source, _p, false, "0.9.6", _entry);
+        Assert.False(Installer.IsNewerBuild(_source, _p));
+        File.SetLastWriteTimeUtc(_source, DateTime.UtcNow.AddMinutes(10));
+        Assert.True(Installer.IsNewerBuild(_source, _p));
+        File.SetLastWriteTimeUtc(_source, DateTime.UtcNow.AddDays(-9)); // an older program with a newer launcher is no fixed build
+        File.SetLastWriteTimeUtc(_launcher, DateTime.UtcNow.AddMinutes(10));
+        Assert.False(Installer.IsNewerBuild(_source, _p));
+        File.Delete(App); // somebody cleaned up too much
+        File.SetLastWriteTimeUtc(_source, DateTime.UtcNow.AddDays(-9));
+        Assert.True(Installer.IsNewerBuild(_source, _p));
+    }
+
+    [Fact]
+    public void Launcher_is_one_folder_above_the_program()
+    {
+        Assert.Equal(_launcher, Installer.LauncherOf(_source));
+        string alone = Path.Combine(_root, "bin", "Akuma.exe"); // a development build
+        Assert.Equal(alone, Installer.LauncherOf(alone));
+        File.Delete(_launcher); // only the app folder was copied
+        Assert.Equal(_source, Installer.LauncherOf(_source));
+        Assert.Contains("Распакуй архив целиком", Assert.Throws<InvalidOperationException>(() => Installer.Install(_source, _p, false, "0.9.6", _entry)).Message);
+        Assert.False(File.Exists(App));
     }
 
     [Fact]
@@ -116,7 +180,7 @@ public sealed class InstallerTests : IDisposable
     {
         Installer.Install(_source, _p, desktop: false, "0.8.0", _entry);
         string foreign = Path.Combine(_p.DesktopDir, "Akuma.lnk"); // the user's own shortcut to some other Akuma
-        ShellLink.Create(foreign, _source, Path.GetDirectoryName(_source)!, "моя");
+        ShellLink.Create(foreign, _launcher, Path.GetDirectoryName(_launcher)!, "моя");
         string dir = Installer.Uninstall(_p, _entry);
         Assert.Equal(_p.InstallDir, dir);
         Assert.Null(_entry.Values);
@@ -139,12 +203,12 @@ public sealed class InstallerTests : IDisposable
     public void Remove_command_waits_for_the_running_exe() // runs the real cmd, on the temporary folder only
     {
         Installer.Install(_source, _p, desktop: false, "0.8.0", _entry);
-        var running = File.Open(Exe, FileMode.Open, FileAccess.Read, FileShare.Read); // like the uninstaller still on screen
+        var running = File.Open(App, FileMode.Open, FileAccess.Read, FileShare.Read); // like the uninstaller still on screen
         using var cmd = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
             Path.Combine(Environment.SystemDirectory, "cmd.exe"), Installer.RemoveFolderCommand(_p.InstallDir, _p))
         { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Environment.SystemDirectory })!;
         Thread.Sleep(4500);
-        Assert.True(File.Exists(Exe)); // still held: the first tries failed, cmd keeps going
+        Assert.True(File.Exists(App)); // still held: the first tries failed, cmd keeps going
         running.Dispose();
         Assert.True(cmd.WaitForExit(15000));
         Assert.False(Directory.Exists(_p.InstallDir));
@@ -153,9 +217,10 @@ public sealed class InstallerTests : IDisposable
     [Fact]
     public void Download_mark_is_not_copied()
     {
-        File.WriteAllText(_source + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3");
+        foreach (var file in new[] { _source, _launcher }) File.WriteAllText(file + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3");
         Installer.Install(_source, _p, desktop: false, "0.8.0", _entry);
         Assert.False(File.Exists(Exe + ":Zone.Identifier"));
+        Assert.False(File.Exists(App + ":Zone.Identifier"));
     }
 
     [Fact]
@@ -164,5 +229,13 @@ public sealed class InstallerTests : IDisposable
         Installer.Install(_source, _p, desktop: false, "0.8.0", _entry);
         File.Delete(Exe); // removed by hand, the registry entry stayed
         Assert.Null(Installer.InstalledVersion(_p, _entry));
+    }
+
+    [Fact]
+    public void Launcher_without_the_program_is_not_installed()
+    {
+        Installer.Install(_source, _p, desktop: false, "0.9.9", _entry);
+        File.Delete(App);
+        Assert.Null(Installer.InstalledVersion(_p, _entry)); // «Установить» is offered, not a launcher that cannot start anything
     }
 }
