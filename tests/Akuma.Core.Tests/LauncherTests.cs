@@ -31,7 +31,12 @@ public sealed class LauncherTests : IDisposable
         File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), Path.Combine(_root, "app", "Akuma.exe"));
     }
 
-    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
+    public void Dispose()
+    {
+        for (int i = 0; Directory.Exists(_root); i++) // nobody waited for the program: it may still be on its way out
+            try { Directory.Delete(_root, true); }
+            catch (Exception ex) when (i < 100 && ex is (IOException or UnauthorizedAccessException)) { Thread.Sleep(50); }
+    }
 
     int Run(string arguments, params (string Name, string Value)[] variables)
     {
