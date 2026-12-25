@@ -5,9 +5,9 @@ namespace Akuma.Core.Setup;
 /// <summary>Asks GitHub for the number of the latest Akuma release. Nothing is downloaded or installed: the user opens the page.</summary>
 public static class UpdateCheck
 {
-    public const string ReleasesPage = "https://github.com/Phoen1x46/akuma/releases";
+    public const string ReleasesPage = "https://github.com/akuma-pc/akuma/releases";
     // not releases/latest: Akuma's releases are marked as pre-releases, and that address skips them
-    const string Api = "https://api.github.com/repos/Phoen1x46/akuma/releases?per_page=10";
+    const string Api = "https://api.github.com/repos/akuma-pc/akuma/releases?per_page=10";
 
     /// <summary>The highest version in GitHub's list of releases ("tag_name": "v0.9.7"); null when there is none.</summary>
     public static Version? Parse(string json)
