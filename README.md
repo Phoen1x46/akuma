@@ -2,16 +2,16 @@
 
 <img src="docs/images/logo.svg" width="96" alt="">
 
-# Akuma
+# Akuma PC
 
-**Демон-хранитель игрового ПК.** После матча найди момент просадки FPS и посмотри, что в это время происходило с компьютером. Ещё Akuma следит за железом, чистит фон, обновляет драйверы и настраивает Windows и NVIDIA — простыми словами и с откатом.
+**Akuma PC — бесплатная программа для Windows 10 и 11, которая показывает, почему в игре проседает FPS.** После матча найди момент просадки FPS и посмотри, что в это время происходило с компьютером. Ещё Akuma следит за железом, чистит фон, обновляет драйверы и настраивает Windows и NVIDIA — простыми словами и с откатом.
 
-**[⬇ Скачать Akuma 0.9.6 для Windows x64 (ZIP)](https://github.com/Phoen1x46/akuma/releases/download/v0.9.6/Akuma-0.9.6-win-x64.zip)** · [Что нового и контрольные суммы](https://github.com/Phoen1x46/akuma/releases/tag/v0.9.6)
+**[⬇ Скачать Akuma 0.9.6 для Windows x64 (ZIP)](https://github.com/Phoen1x46/akuma-pc/releases/download/v0.9.6/Akuma-0.9.6-win-x64.zip)** · [Что нового и контрольные суммы](https://github.com/Phoen1x46/akuma-pc/releases/tag/v0.9.6)
 
 ![Windows 10/11 x64](https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0b0b0d)
 ![.NET 8](https://img.shields.io/badge/.NET-8-512bd4)
 [![Лицензия GPL-3.0](https://img.shields.io/badge/%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F-GPL--3.0-2b6e4f)](LICENSE)
-[![Проверки](https://github.com/Phoen1x46/akuma/actions/workflows/windows.yml/badge.svg)](https://github.com/Phoen1x46/akuma/actions/workflows/windows.yml)
+[![Проверки](https://github.com/Phoen1x46/akuma-pc/actions/workflows/windows.yml/badge.svg)](https://github.com/Phoen1x46/akuma-pc/actions/workflows/windows.yml)
 
 <img src="docs/images/session.png" width="900" alt="Отчёт о матче: просадка FPS и что происходило в это время">
 

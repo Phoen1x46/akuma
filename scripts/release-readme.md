@@ -24,8 +24,8 @@ Akuma просит их при каждом запуске: без них Window
 
 ## Ссылки
 
-- Страница проекта: https://github.com/Phoen1x46/akuma
-- Все версии и контрольные суммы: https://github.com/Phoen1x46/akuma/releases
-- Сообщить об ошибке: https://github.com/Phoen1x46/akuma/issues
+- Страница проекта: https://github.com/Phoen1x46/akuma-pc
+- Все версии и контрольные суммы: https://github.com/Phoen1x46/akuma-pc/releases
+- Сообщить об ошибке: https://github.com/Phoen1x46/akuma-pc/issues
 
 Лицензия — GNU GPL v3.0 (файл LICENSE). Сторонние компоненты — в THIRD-PARTY-NOTICES.txt.
